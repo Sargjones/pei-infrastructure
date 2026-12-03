@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-02 02:13 UTC",
-  "timestamp": "2026-12-02 02:13 UTC",
+  "generated": "2026-12-03 07:07 UTC",
+  "timestamp": "2026-12-03 07:07 UTC",
   "source": "PEI Infrastructure Intelligence v4",
   "sectors": {
     "energy": {
@@ -10,33 +10,33 @@
           "indicators": [
             {
               "label": "Island System Load",
-              "value": "274.0",
+              "value": "213.0",
               "unit": "MW",
               "status": "ok",
               "context": "Peak record: ~400 MW (Jan/Feb)",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via reinvented.net",
               "tier": 1,
               "muted": false
             },
             {
               "label": "NB Cable Utilization",
-              "value": "45.3",
-              "unit": "% of 300 MW cap  (136 MW imported)",
+              "value": "51.0",
+              "unit": "% of 300 MW cap  (153 MW imported)",
               "status": "ok",
               "context": "4 subsea cables — hard physical limit",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via reinvented.net",
               "tier": 1,
               "muted": false
             },
             {
               "label": "Wind Generation",
-              "value": "139.0",
-              "unit": "MW  (50.7% of load)",
+              "value": "60.0",
+              "unit": "MW  (28.2% of load)",
               "status": "ok",
               "context": "~204 MW installed wind capacity on PEI",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via GPEI",
               "tier": 1,
               "muted": false
@@ -54,7 +54,7 @@
               "label": "Outage Customers",
               "value": "check map",
               "status": "manual",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "poweroutage.com / Maritime Electric",
               "tier": 1,
               "muted": false
@@ -70,7 +70,7 @@
               "unit": "MW",
               "status": "ok",
               "context": "Slemon Park, Sunbank + batteries",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via GPEI",
               "tier": 2,
               "muted": false
@@ -81,17 +81,17 @@
               "unit": "MW",
               "status": "ok",
               "context": "Combustion turbines — last resort backup",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via GPEI",
               "tier": 2,
               "muted": false
             },
             {
               "label": "NB Import",
-              "value": "136",
+              "value": "153",
               "unit": "MW  (cap: 300 MW)",
               "status": "ok",
-              "date": "2026-12-01T21:59:15.407",
+              "date": "2026-12-03T02:59:15.42",
               "source": "Maritime Electric via GPEI",
               "tier": 2,
               "muted": false
@@ -130,14 +130,14 @@
         }
       },
       "chart_data": {
-        "load": 274.0,
-        "wind": 139.0,
+        "load": 213.0,
+        "wind": 60.0,
         "solar": 0.0,
         "fossil": 0.0,
-        "nb_import": 136.0,
+        "nb_import": 153.0,
         "cable_cap": 300,
         "peak_record": 400,
-        "updated": "2026-12-01T21:59:15.407"
+        "updated": "2026-12-03T02:59:15.42"
       },
       "label": "Energy"
     },
@@ -152,7 +152,7 @@
               "unit": "active",
               "status": "ok",
               "context": "100% groundwater province — unique in Canada",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "GPEI Environment, Energy and Climate Action",
               "tier": 1,
               "muted": false
@@ -169,7 +169,7 @@
               "status": "ok",
               "note": "above seasonal normal — good recharge",
               "context": "9 observation wells · Period: 2024-12 · 100% groundwater province",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "GPEI EECA Groundwater Level Monitoring (OD0038)",
               "tier": 2,
               "muted": false
@@ -207,7 +207,7 @@
               "unit": "mg/L mean · 46 sites · 2025-05-08",
               "status": "ok",
               "context": "Latest round max: 9.2 mg/L (DUNK RIVER) · Provincial mean: 3.28 mg/L · Health Canada limit: 10 mg/L",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "GPEI EECA — Drinking Water Quality (OD0039)",
               "tier": 3,
               "muted": false
@@ -240,12 +240,12 @@
             },
             {
               "label": "QEH Emergency Department",
-              "value": "81",
+              "value": "54",
               "unit": "total patients in ED",
-              "status": "alert",
-              "note": "Level 3 (Urgent) wait >10 hours — 18 patients affected",
-              "context": "Waiting: 36 · Level 2: 11 (5-6 hours) · Level 3: 18 (> 10 hours) · With physician: 28",
-              "date": "Last updated December 1, 2026 10:10 PM",
+              "status": "warn",
+              "note": "Level 3 (Urgent) wait >10 hours — 3 patients affected",
+              "context": "Waiting: 8 · Level 2: 4 (> 10 hours) · Level 3: 3 (> 10 hours) · With physician: 26",
+              "date": "Last updated December 3, 2026 03:05 AM",
               "source": "Health PEI (GPEI /api/workflow)",
               "tier": 1,
               "muted": false
@@ -257,11 +257,11 @@
           "indicators": [
             {
               "label": "Prince County Hospital ED",
-              "value": "32",
+              "value": "35",
               "unit": "total patients in ED",
               "status": "ok",
-              "context": "Waiting: 11 · Level 2: 2 (2-3 hours) · Level 3: 5 (2-3 hours) · With physician: 9",
-              "date": "Last updated December 1, 2026 10:10 PM",
+              "context": "Waiting: 6 · Level 2: 1 (< 1 hour) · Level 3: 3 (3-4 hours) · With physician: 18",
+              "date": "Last updated December 3, 2026 03:05 AM",
               "source": "Health PEI (GPEI /api/workflow)",
               "tier": 2,
               "muted": false
@@ -271,7 +271,7 @@
               "value": "Closed",
               "status": "alert",
               "note": "Western Hospital's emergency department is closed. It will reopen at 8 a.m.  For a life-threatening emergency, call 911.",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Health PEI / GPEI",
               "tier": 2,
               "muted": false
@@ -280,8 +280,8 @@
               "label": "Kings County Memorial Hospital ED",
               "value": "Closed",
               "status": "alert",
-              "note": "Kings County Memorial Hospital's emergency department is closed. It will reopen at 8 a.m. For a life-threatening emergen",
-              "date": "2026-12-02 02:13 UTC",
+              "note": "Kings County Memorial Hospital's emergency department is closed. It will reopen at 8 a.m.  For a life-threatening emerge",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Health PEI / GPEI",
               "tier": 2,
               "muted": false
@@ -290,7 +290,7 @@
               "label": "Respiratory Illness Activity",
               "value": "Normal",
               "status": "ok",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Health PEI",
               "tier": 2,
               "muted": false
@@ -324,7 +324,7 @@
               "value": "Open",
               "status": "ok",
               "context": "12.9 km fixed link — primary supply corridor",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "confederationbridge.com",
               "tier": 1,
               "muted": false
@@ -336,23 +336,23 @@
           "indicators": [
             {
               "label": "Wind Gust (Bridge Area)",
-              "value": "64",
+              "value": "27",
               "unit": "km/h",
               "status": "ok",
-              "context": "Sustained: 39 km/h",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "Sustained: 19 km/h",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Open-Meteo (Borden-Carleton)",
               "tier": 2,
               "muted": false
             },
             {
               "label": "Northumberland Ferry",
-              "value": "Cancellation",
+              "value": "Advisory",
               "unit": "Wood Islands ↔ Pictou",
-              "status": "alert",
+              "status": "warn",
               "note": "Trip TypeRound TripOne WayYour Starting RouteBar Harbor, ME -> Yarmouth, NSYarmouth, NS -> Bar Harbor, MESaint John, NB ",
               "context": "Seasonal alternate crossing (May–Dec) · 75 min · 8 sailings/day peak",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "ferries.ca/travel-advisories",
               "tier": 2,
               "muted": false
@@ -369,8 +369,8 @@
               "label": "Charlottetown Airport (YYG)",
               "value": "VFR",
               "status": "ok",
-              "context": "METAR: METAR CYYG 020200Z 28014G22KT 15SM OVC039 M01/M09 A2990",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "METAR: METAR CYYG 030600Z 22004KT 15SM OVC120 M01/M07 A3020 RM",
+              "date": "2026-12-03 07:07 UTC",
               "source": "AviationWeather.gov METAR",
               "tier": 2,
               "muted": false
@@ -379,7 +379,7 @@
               "label": "Island Road Conditions",
               "value": "Normal",
               "status": "ok",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "GPEI Transportation and Infrastructure",
               "tier": 2,
               "muted": false
@@ -415,7 +415,7 @@
               "status": "warn",
               "note": "Below balanced-market threshold of 3.5–4.0%.",
               "context": "PEI province: 2.5% · 2BR: 0.6% · Balanced market: 3.5–4.0%",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "CMHC Housing Market Information Portal (annual Oct survey)",
               "tier": 1,
               "muted": false
@@ -432,7 +432,7 @@
               "status": "ok",
               "note": "$+139 vs 2022 baseline",
               "context": "PEI province avg: $1,052 · 2022 baseline: $927",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "CMHC Housing Market Information Portal",
               "tier": 2,
               "muted": false
@@ -444,7 +444,7 @@
               "status": "ok",
               "note": "+75 vs 2024",
               "context": "Provincial target: 2,000/yr · Trailing 12m: 5,158",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Statistics Canada 34-10-0126-01",
               "tier": 2,
               "muted": false
@@ -455,7 +455,7 @@
               "unit": "persons (2026-07)",
               "status": "ok",
               "context": "+289 vs prev quarter · Provincial cap target: 200,000 by 2030",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Statistics Canada 17-10-0009-01 (vector v8)",
               "tier": 2,
               "muted": false
@@ -471,7 +471,7 @@
               "unit": "% (2025 October)",
               "status": "ok",
               "context": "2BR: 1.1% · Charlottetown: 2.0% · Balanced: 3.5–4.0%",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "CMHC HMiP",
               "tier": 3,
               "muted": false
@@ -497,11 +497,11 @@
           "indicators": [
             {
               "label": "CAD/USD",
-              "value": "1.4265",
+              "value": "1.4235",
               "unit": "CAD per USD",
               "status": "ok",
-              "context": "BoC as of 2026-12-01",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "BoC as of 2026-12-02",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Bank of Canada Valet API",
               "tier": 1,
               "muted": false
@@ -518,7 +518,7 @@
               "status": "alert",
               "note": "High inflation — elevated cost pressure on island households",
               "context": "Reference: 2026-10",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Statistics Canada table 18-10-0004",
               "tier": 2,
               "muted": false
@@ -562,7 +562,7 @@
               "unit": "active alerts",
               "status": "ok",
               "context": "ECCC public alerting — Alert Ready",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Environment and Climate Change Canada",
               "tier": 1,
               "muted": false
@@ -571,7 +571,7 @@
               "label": "PEI EMO Status",
               "value": "Normal",
               "status": "ok",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "PEI Emergency Measures Organization",
               "tier": 1,
               "muted": false
@@ -583,11 +583,11 @@
           "indicators": [
             {
               "label": "Charlottetown Harbour Level",
-              "value": "1.057",
+              "value": "2.145",
               "unit": "m (chart datum)",
               "status": "ok",
-              "context": "Predicted: 1.308m  |  Anomaly: -0.251m",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "Predicted: 1.927m  |  Anomaly: +0.218m",
+              "date": "2026-12-03 07:07 UTC",
               "source": "CHS IWLS API (DFO) — station 01700",
               "tier": 2,
               "muted": false
@@ -616,11 +616,11 @@
           "indicators": [
             {
               "label": "Storm Surge (Charlottetown)",
-              "value": "-0.251",
+              "value": "+0.218",
               "unit": "m above predicted tide",
               "status": "ok",
               "context": "Positive = water above predicted tide level",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "CHS IWLS API (DFO)",
               "tier": 3,
               "muted": false
@@ -646,22 +646,22 @@
           "indicators": [
             {
               "label": "Temperature (Charlottetown)",
-              "value": "-1.1",
+              "value": "-3.1",
               "unit": "°C",
               "status": "ok",
-              "context": "Clear  ·  Wind 30 km/h  ·  Humidity 67%",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "Clear  ·  Wind 12 km/h  ·  Humidity 72%",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Open-Meteo (Charlottetown)",
               "tier": 1,
               "muted": false
             },
             {
               "label": "Wind Gusts (Charlottetown)",
-              "value": "58",
+              "value": "29",
               "unit": "km/h",
               "status": "ok",
-              "context": "Sustained: 30 km/h",
-              "date": "2026-12-02 02:13 UTC",
+              "context": "Sustained: 12 km/h",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Open-Meteo (Charlottetown)",
               "tier": 1,
               "muted": false
@@ -686,7 +686,7 @@
               "status": "manual",
               "note": "Strait is ~25–35 km wide — most of it within 12 nm of shore. TC Interim Order No.3 requires treated discharge only; no public real-time monitoring exists for Atlantic Canada. Next arrival: None scheduled",
               "context": "Transport Canada has no public discharge monitoring feed for Atlantic waters",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Transport Canada Interim Order No.3 (June 2025); portcharlottetown.com",
               "tier": 2,
               "muted": true
@@ -729,7 +729,7 @@
               "unit": "YoY  ·  index: 212.7  ·  2026-10",
               "status": "ok",
               "context": "Island logistics premium: all non-local food crosses the Confederation Bridge",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "Statistics Canada table 18-10-0004",
               "tier": 2,
               "muted": false
@@ -740,7 +740,7 @@
               "unit": "¢/L self-serve min  ·  December 01, 2026",
               "status": "ok",
               "context": "Max: 152.8¢/L · Diesel min: 217.0¢/L · Furnace oil max: 168.6¢/L · IRAC regulated — updates Tue & Fri",
-              "date": "2026-12-02 02:13 UTC",
+              "date": "2026-12-03 07:07 UTC",
               "source": "IRAC (Island Regulatory & Appeals Commission)",
               "tier": 2,
               "muted": false
