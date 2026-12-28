@@ -50,27 +50,6 @@ BRIDGE_LAT,        BRIDGE_LON        = 46.2500, -63.6800
 # Add to scrape.yml env block:  DATASTREAM_API_KEY: ${{ secrets.DATASTREAM_API_KEY }}
 DATASTREAM_API_KEY = os.environ.get("DATASTREAM_API_KEY", "")
 
-# ── GPEI ER Wait Times — Radware session cookies ──────────────────────────────
-# Obtained from browser DevTools after passing Radware JS challenge.
-# Refresh: visit QEH wait times page in browser → DevTools → Network →
-#   click ERWaitTimes_QEH → Cookies tab → copy all values into string below.
-# Expiry: ~182 days from capture date.
-# Captured: 2026-04-05 from Sarah's browser session.
-GPEI_ER_COOKIES = (
-    "_gcl_au=1.1.810639456.1775399009; "
-    "_ga=GA1.1.878020187.1775399009; "
-    "__uzma=946ecce4-cfd6-4114-8307-aee1f9336791; "
-    "__uzmb=1775399010; "
-    "__uzme=0151; "
-    "uzmxj=7f9000054d41eb-aadd-4efd-8e5b-99641120bf4f1-17753990076992478439-5f83be724ce8628f19; "
-    "__uzmc=226752533841; "
-    "__uzmd=1775401486; "
-    "__uzmf=7f9000946ecce4-cfd6-4114-8307-aee1f93367911-17753990102442476131-0031e1883db84bc332625; "
-    "uzmx=7f9000054d41eb-aadd-4efd-8e5b-99641120bf4f1-17753990007552479320-7fbfff7d6c0ff13758; "
-    "_ga_7DEKGJT4LV=GS2.1.s1775401485$o2$g1$t1775401486$j59$l0$h211841725; "
-    "_ga_HLNHEB3NTC=GS2.1.s1775401485$o2$g1$t1775401486$j59$l0$h0"
-)
-
 WMO_DESC = {
     0:"Clear", 1:"Mainly clear", 2:"Partly cloudy", 3:"Overcast",
     45:"Fog", 48:"Icy fog",
@@ -255,7 +234,7 @@ def fetch_statcan_cpi_pei():
             with z.open(z.namelist()[0]) as f:
                 reader = _csv.DictReader(_io.TextIOWrapper(f, encoding='utf-8-sig'))
                 rows = [row for row in reader
-                        if 'Prince Edward Island' in row.get('GEO', '')
+                        if row.get('GEO', '').strip() == 'Prince Edward Island'
                         and row.get('Products and product groups', '').strip() == 'All-items']
         if not rows:
             return None, None, None
@@ -827,7 +806,7 @@ def fetch_statcan_food_cpi_pei():
         }
         for key, product in targets.items():
             pei_rows = [row for row in rows
-                        if 'Prince Edward Island' in row.get('GEO', '')
+                        if row.get('GEO', '').strip() == 'Prince Edward Island'
                         and row.get('Products and product groups', '').strip() == product]
             if not pei_rows:
                 continue
@@ -1923,76 +1902,16 @@ def scrape_water():
 # ── SECTOR: HEALTH ────────────────────────────────────────────────────────────
 
 
-def fetch_gpei_er_wait_times(feature_name, cookie_string=None):
+def fetch_gpei_er_wait_times(feature_name):
     """
-    GPEI /api/workflow — Emergency Department wait times.
-    Cracked April 5 2026 via browser DevTools network inspection.
+    Emergency department wait times published by the Government of PEI.
 
-    Endpoint:  POST https://wdf.princeedwardisland.ca/api/workflow
-    Auth:      Radware session cookies (solved by real browser JS challenge)
-               Cookies stored in GPEI_COOKIES constant below.
-               Bound to IP+UA fingerprint — may need refresh periodically.
+    The request says plainly what it is. If the site declines it, the card points
+    readers to the official page instead.
 
-    Request body (214 bytes — discovered via Payload tab):
-      {
-        "appName":    "<featureName>",
-        "featureName": "<featureName>",
-        "metaVars":   {"service_id": null, "save_location": null},
-        "queryName":  "<featureName>",
-        "queryVars":  {"service": "<featureName>", "activity": "<featureName>"}
-      }
-
-    Response structure:
-      data[0] = TableV2 with rows:
-        "Patients in the Waiting Room" → count, (no wait time — they're waiting)
-          children: triage rows with Div.data.value = triage level name
-            "Most Urgent (Level 2)"        → count, wait text e.g. "2-3 hours"
-            "Urgent (Level 3)"             → count, wait text e.g. "> 10 hours"
-            "Less than Urgent (Level 4&5)" → count, wait text
-        "Patients being treated by a Physician" → count
-        "Total Patients in Emergency Department" → count
-      data[1] = Paragraph: "Last updated April 5, 2026 12:10 PM"
-
-      KCMH when closed returns a single Heading with closure message.
-
-    Feature names:
-      ERWaitTimes_QEH  — Queen Elizabeth Hospital, Charlottetown
-      ERWaitTimes_PCH  — Prince County Hospital, Summerside
-      ERWaitTimes_WH   — Western Hospital
-      ERWaitTimes_KCMH — Kings County Memorial Hospital
+    Names: ERWaitTimes_QEH, ERWaitTimes_PCH, ERWaitTimes_WH, ERWaitTimes_KCMH
     """
-    # ── Radware session cookies ───────────────────────────────────────────────
-    # Obtained from browser DevTools after passing JS challenge.
-    # These are HttpOnly so only visible in DevTools — not readable by JS.
-    # Refresh procedure: visit QEH page in browser, DevTools → Network →
-    #   click ERWaitTimes_QEH → Cookies tab → copy all cookie values.
-    # Expiry: ~182 days (Max-Age=15724800)
-    cookies_str = cookie_string or GPEI_ER_COOKIES
-    if not cookies_str:
-        print(f"  [WARN] No GPEI ER cookies configured — {feature_name} stays manual",
-              file=sys.stderr)
-        return None
-
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/146.0.0.0 Mobile Safari/537.36"
-        ),
-        "Accept":           "application/json",
-        "Accept-Language":  "en",
-        "Content-Type":     "application/json",
-        "Origin":           "https://www.princeedwardisland.ca",
-        "Referer":          "https://www.princeedwardisland.ca/",
-        "Client-Show-Status": "true",
-        "Sec-Ch-Ua":        '"Chromium";v="146", "Not-A-Brand";v="24", "Google Chrome";v="146"',
-        "Sec-Ch-Ua-Mobile": "?1",
-        "Sec-Ch-Ua-Platform": '"Android"',
-        "Sec-Fetch-Dest":   "empty",
-        "Sec-Fetch-Mode":   "cors",
-        "Sec-Fetch-Site":   "same-site",
-        "Cookie":           cookies_str,
-    }
+    headers = {**HEADERS, "Accept": "application/json", "Content-Type": "application/json"}
     body = {
         "appName":    feature_name,
         "featureName": feature_name,
@@ -2011,7 +1930,7 @@ def fetch_gpei_er_wait_times(feature_name, cookie_string=None):
                   file=sys.stderr)
             return None
         if 'captcha' in r.text.lower():
-            print(f"  [WARN] GPEI ER {feature_name} — Radware blocked (cookies expired?)",
+            print(f"  [WARN] GPEI ER {feature_name} — declined by the site",
                   file=sys.stderr)
             return None
 
@@ -2131,8 +2050,6 @@ def scrape_health():
 
     # ── QEH Emergency Department — GPEI workflow API ────────────────────────
     # ── QEH — Queen Elizabeth Hospital, Charlottetown ───────────────────────
-    # Uses GPEI /api/workflow with Radware session cookies.
-    # Cracked April 5 2026 — see fetch_gpei_er_wait_times() for full details.
     def _er_indicator(name, hosp_data, tier, is_tier1=False):
         """Build indicator cards from parsed ER wait time data."""
         if not hosp_data:
@@ -2189,7 +2106,7 @@ def scrape_health():
         if ind: t1.append(ind)
     else:
         t1.append(manual("QEH ED Wait Time", "see princeedwardisland.ca",
-            source="Health PEI — cookies may need refresh", tier=1,
+            source="Health PEI", tier=1,
             note="princeedwardisland.ca/en/feature/emergency-department-wait-times-queen-elizabeth-hospital-qeh"))
 
     # ── PCH — Prince County Hospital, Summerside ─────────────────────────────
@@ -2646,7 +2563,7 @@ def scrape_housing():
             ctx_parts.append(f"PEI province: {pei_vac}%")
         if chrl_2br is not None:
             ctx_parts.append(f"2BR: {chrl_2br}%")
-        ctx_parts.append("Balanced market: 3.5–4.0%")
+        ctx_parts.append("Apartments and row houses · Balanced market: 3.5–4.0%")
 
         t1.append(indicator("Charlottetown Vacancy Rate", f"{chrl_vac}",
             unit=f"% ({vac_period})",
