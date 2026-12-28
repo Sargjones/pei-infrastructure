@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,6 +39,7 @@ HEADERS = {
     )
 }
 TIMEOUT        = 18
+PEI_511_KEY    = os.environ.get("PEI_511_KEY", "").strip()
 TODAY          = datetime.now(timezone.utc)
 DATESTAMP      = TODAY.strftime("%Y%m%d")
 GENERATED      = TODAY.strftime("%Y-%m-%d %H:%M UTC")
@@ -157,18 +159,35 @@ def fetch_boc_rate(series="FXUSDCAD"):
     return None, None
 
 def fetch_aqhi_pei():
-    """Latest observed AQHI near Charlottetown: (value, time) or None."""
+    """Latest observed AQHI for Charlottetown (station BAARG): (value, time) or None."""
+    r = get("https://api.weather.gc.ca/collections/aqhi-observations-realtime/items",
+            params={"f": "json", "location_id": "BAARG", "sortby": "-observation_datetime", "limit": 50})
+    try:
+        feats = r.json().get("features") or [] if r else []
+    except Exception:
+        feats = []
     best = None
-    for f in geomet("aqhi-observations-realtime", bbox="-63.4,46.1,-62.9,46.4", latest="true") or []:
+    for f in feats:
         q = f.get("properties", {})
         when = str(q.get("observation_datetime") or "")
         try:
             v = float(q["aqhi"])
         except (KeyError, TypeError, ValueError):
             continue
-        if (days_old(when) or 0) <= 1 and when and (best is None or when > best[1]):
+        if when and (days_old(when) or 0) <= 1 and 0 < v < 30 and (best is None or when > best[1]):
             best = (v, when)
-    return best
+    if best:
+        return best
+    # The same reading from Environment Canada's file server
+    r = get("https://dd.meteo.gc.ca/today/air_quality/atl/observation/realtime/xml/AQ_OBS_BAARG_CURRENT.xml")
+    x = r.text if r else ""
+    v = re.search(r"<airQualityHealthIndex>\s*([\d.]+)", x)
+    t = re.search(r"<UTCStamp>\s*(\d{12})", x)
+    if v and t:
+        when = f"{t[1][:4]}-{t[1][4:6]}-{t[1][6:8]}T{t[1][8:10]}:{t[1][10:12]}:00Z"
+        if (days_old(when) or 0) <= 1:
+            return float(v[1]), when
+    return None
 
 def fetch_wx_alerts_pei():
     """Environment Canada alerts in effect on PEI: (count, status, text), or None if they could not be read."""
@@ -1403,7 +1422,9 @@ def fetch_bridge():
 
 def fetch_roads():
     """Winter road reports from 511 PEI: (sections, covered, closed), or None."""
-    r = get("https://511.gov.pe.ca/api/v2/get/winterroads", params={"format": "json"})
+    if not PEI_511_KEY:
+        return None
+    r = get("https://511.gov.pe.ca/api/v2/get/winterroads", params={"key": PEI_511_KEY, "format": "json"})
     try:
         rows = r.json() if r else None
     except Exception:
@@ -1711,8 +1732,16 @@ def scrape_energy():
             note="Above 175¢/L — elevated heating cost burden on island households" if f_stat == "warn" else "",
             context="~35% of PEI households rely on fuel oil for heat",
             source="Natural Resources Canada — weekly retail prices", tier=3, date=GENERATED))
+    elif (irac := fetch_irac_petroleum_prices()) and irac.get("furnace_max"):
+        p = irac["furnace_max"]
+        t3.append(indicator("Heating Oil — PEI (regulated maximum)", f"{p:.1f}",
+            unit="¢/L" + (f"  ·  set {irac['effective']}" if irac.get("effective") else ""),
+            status="warn" if p > 175 else "ok",
+            note="Above 175¢/L — elevated heating cost burden on island households" if p > 175 else "",
+            context="~35% of PEI households rely on fuel oil for heat",
+            source="IRAC (Island Regulatory & Appeals Commission)", tier=3, date=GENERATED))
     else:
-        t3.append(manual("Heating Oil Price", "check nrcan.gc.ca/energy/prices",
+        t3.append(manual("Heating Oil Price", "see irac.pe.ca",
             source="NRCan / local suppliers", tier=3,
             note="~35% of PEI households rely on heating oil"))
     t3.append(manual("Net Zero Initiatives", "see netzeronavigatorpei.com",
@@ -1902,15 +1931,25 @@ def scrape_water():
 # ── SECTOR: HEALTH ────────────────────────────────────────────────────────────
 
 
+ER_PAUSE = 30                                   # seconds between hospitals
+ER_ASKED = {"count": 0, "declined": False}
+
+
 def fetch_gpei_er_wait_times(feature_name):
     """
     Emergency department wait times published by the Government of PEI.
 
-    The request says plainly what it is. If the site declines it, the card points
+    The request says plainly what it is. The four hospitals are asked one at a time with
+    a pause between them. If the site declines, the rest are not asked, and the cards point
     readers to the official page instead.
 
     Names: ERWaitTimes_QEH, ERWaitTimes_PCH, ERWaitTimes_WH, ERWaitTimes_KCMH
     """
+    if ER_ASKED["declined"]:
+        return None
+    if ER_ASKED["count"]:
+        time.sleep(ER_PAUSE)
+    ER_ASKED["count"] += 1
     headers = {**HEADERS, "Accept": "application/json", "Content-Type": "application/json"}
     body = {
         "appName":    feature_name,
@@ -1926,10 +1965,12 @@ def fetch_gpei_er_wait_times(feature_name):
             json=body, headers=headers, timeout=TIMEOUT
         )
         if not r.ok:
+            ER_ASKED["declined"] = r.status_code in (401, 403, 429)
             print(f"  [WARN] GPEI ER {feature_name} HTTP {r.status_code}",
                   file=sys.stderr)
             return None
         if 'captcha' in r.text.lower():
+            ER_ASKED["declined"] = True
             print(f"  [WARN] GPEI ER {feature_name} — declined by the site",
                   file=sys.stderr)
             return None
@@ -2250,7 +2291,7 @@ def scrape_transport():
             source="Prince Edward Island 511", tier=2, date=GENERATED))
     else:
         t2.append(manual("Island Road Conditions", "see 511.gov.pe.ca",
-            source="Prince Edward Island 511", tier=2, note="Road reports could not be read"))
+            source="Prince Edward Island 511", tier=2, note="Road reports could not be read" if PEI_511_KEY else "Needs a free developer key from 511 PEI"))
 
     t3.append(manual("Bridge Commercial Traffic", "see confederationbridge.com",
         source="Strait Crossing Bridge Ltd", tier=3,
