@@ -42,7 +42,7 @@ TODAY          = datetime.now(timezone.utc)
 DATESTAMP      = TODAY.strftime("%Y%m%d")
 GENERATED      = TODAY.strftime("%Y-%m-%d %H:%M UTC")
 CABLE_CAP_MW   = 300
-PEAK_RECORD_MW = 400
+PEAK_RECORD_MW = 404      # Maritime Electric: January 2026
 CHARLOTTETOWN_LAT, CHARLOTTETOWN_LON = 46.2382, -63.1311
 BRIDGE_LAT,        BRIDGE_LON        = 46.2500, -63.6800
 
@@ -130,6 +130,25 @@ def manual(label, value, source="", tier=1, note=""):
                      source=source, tier=tier, note=note)
 
 
+def days_old(day):
+    """Days since a date written as YYYY-MM or YYYY-MM-DD, or None if it cannot be read."""
+    m = re.match(r"(\d{4})-(\d\d)(?:-(\d\d))?", str(day or ""))
+    if not m:
+        return None
+    return (TODAY - datetime(int(m[1]), int(m[2]), int(m[3] or 1), tzinfo=timezone.utc)).days
+
+def geomet(collection, **params):
+    """Features from Environment Canada's open data service, or None if it did not answer properly."""
+    r = get(f"https://api.weather.gc.ca/collections/{collection}/items",
+            params={"f": "json", "bbox": "-64.6,45.9,-61.9,47.1", "limit": 200, **params})
+    try:
+        d = r.json() if r else {}
+        return d["features"] if d.get("type") == "FeatureCollection" else None
+    except Exception as e:
+        print(f"  [WARN] {collection} — {e}", file=sys.stderr)
+        return None
+
+
 # ── Shared data fetchers ──────────────────────────────────────────────────────
 
 def fetch_open_meteo(lat, lon, params="temperature_2m,wind_speed_10m,wind_gusts_10m,weather_code,precipitation,relative_humidity_2m"):
@@ -159,42 +178,40 @@ def fetch_boc_rate(series="FXUSDCAD"):
     return None, None
 
 def fetch_aqhi_pei():
-    url = "https://dd.weather.gc.ca/air_quality/aqhi/atl/observation/realtime/xml/AQ_OBS_PE_CURRENT.xml"
-    r   = get(url)
-    if not r:
-        return None
-    try:
-        s = BeautifulSoup(r.text, "xml")
-        for tag in ["aqhi", "AQHI", "airQualityHealthIndex"]:
-            el = s.find(tag)
-            if el and el.text.strip():
-                return float(el.text.strip())
-    except Exception:
-        pass
-    return None
+    """Latest observed AQHI near Charlottetown: (value, time) or None."""
+    best = None
+    for f in geomet("aqhi-observations-realtime", bbox="-63.4,46.1,-62.9,46.4", latest="true") or []:
+        q = f.get("properties", {})
+        when = str(q.get("observation_datetime") or "")
+        try:
+            v = float(q["aqhi"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (days_old(when) or 0) <= 1 and when and (best is None or when > best[1]):
+            best = (v, when)
+    return best
 
 def fetch_wx_alerts_pei():
-    url   = "https://weather.gc.ca/rss/warning/pe_e.xml"
-    r     = get(url)
-    count, status, text = 0, "ok", "None active"
-    if not r:
-        return count, status, text
-    try:
-        s       = BeautifulSoup(r.text, "xml")
-        entries = s.find_all("entry") or s.find_all("item")
-        active  = [e for e in entries if e.find("title") and
-                   any(kw in (e.find("title").text or "").lower()
-                       for kw in ["warning","watch","statement","advisory"])]
-        count   = len(active)
-        if count > 0:
-            status = "warn"
-            first  = active[0].find("title").text.strip()
-            text   = first[:70] + ("…" if len(first) > 70 else "")
-        if any("warning" in (e.find("title").text or "").lower() for e in active):
-            status = "alert"
-    except Exception:
-        pass
-    return count, status, text
+    """Environment Canada alerts in effect on PEI: (count, status, text), or None if they could not be read."""
+    feats = geomet("weather-alerts")
+    if feats is None:
+        return None
+    now, found = TODAY.strftime("%Y-%m-%dT%H:%M"), {}
+    for f in feats:
+        q = f.get("properties", {})
+        if str(q.get("province") or "PE").upper() not in ("PE", "PEI", "PRINCE EDWARD ISLAND"):
+            continue
+        if re.search(r"ended|cancel", str(q.get("status_en") or q.get("status") or ""), re.I):
+            continue
+        ends = str(q.get("expiration_datetime") or "")
+        if ends[:4].isdigit() and ends[:16] < now:
+            continue
+        name = next((str(q[k]) for k in ("alert_name_en", "alert_short_name_en", "alert_type") if q.get(k)), "Alert")
+        colour = str(q.get("risk_colour_en") or name).lower()
+        found[name] = max(found.get(name, 0), 2 if re.search(r"\b(red|orange)\b", colour) else 1)
+    if not found:
+        return 0, "ok", ""
+    return len(found), "alert" if 2 in found.values() else "warn", "; ".join(sorted(found))[:110]
 
 def fetch_metar(icao="CYYG"):
     url = f"https://aviationweather.gov/api/data/metar?ids={icao}&format=json"
@@ -206,6 +223,18 @@ def fetch_metar(icao="CYYG"):
         return data[0] if data else None
     except Exception:
         return None
+
+def flight_category(m):
+    """VFR, MVFR, IFR or LIFR from visibility (miles) and the lowest broken or overcast cloud (feet)."""
+    try:
+        vis = float(str(m.get("visib")).rstrip("+"))
+    except ValueError:
+        vis = None
+    ceil = min((c["base"] for c in m.get("clouds") or [] if c.get("cover") in ("BKN", "OVC", "OVX") and c.get("base") is not None), default=None)
+    if vis is None and ceil is None and not m.get("clouds"):
+        return "VFR" if "CAVOK" in m.get("rawOb", "") else "MVFR", vis, ceil
+    v, c = vis if vis is not None else 99, ceil if ceil is not None else 99999
+    return ("LIFR" if v < 1 or c < 500 else "IFR" if v < 3 or c < 1000 else "MVFR" if v <= 5 or c <= 3000 else "VFR"), vis, ceil
 
 def fetch_statcan_cpi_pei():
     """
@@ -227,7 +256,7 @@ def fetch_statcan_cpi_pei():
                 reader = _csv.DictReader(_io.TextIOWrapper(f, encoding='utf-8-sig'))
                 rows = [row for row in reader
                         if 'Prince Edward Island' in row.get('GEO', '')
-                        and 'All-items' in row.get('Products and product groups', '')]
+                        and row.get('Products and product groups', '').strip() == 'All-items']
         if not rows:
             return None, None, None
         rows.sort(key=lambda r: r.get('REF_DATE', ''))
@@ -799,7 +828,7 @@ def fetch_statcan_food_cpi_pei():
         for key, product in targets.items():
             pei_rows = [row for row in rows
                         if 'Prince Edward Island' in row.get('GEO', '')
-                        and product in row.get('Products and product groups', '')]
+                        and row.get('Products and product groups', '').strip() == product]
             if not pei_rows:
                 continue
             pei_rows.sort(key=lambda r: r.get('REF_DATE', ''))
@@ -1123,7 +1152,7 @@ def fetch_maritime_electric_grid_status():
                     4: {"level": "load_shedding","label": "Load Shedding",
                         "colour": "red",    "status": "alert"},
                 }
-                result = level_map.get(num, level_map[1]).copy()
+                result = level_map[num].copy()
                 result["description"] = desc
                 result["update_time"] = upd
                 print(f"  [ME GSI] Level={num} ({result['label']}) desc='{desc}'",
@@ -1132,48 +1161,7 @@ def fetch_maritime_electric_grid_status():
         except Exception as e:
             print(f"  [WARN] ME grid status API — {e}", file=sys.stderr)
 
-    # ── Fallback: scrape the page directly ───────────────────────────────────
-    print("  [GSI] API failed — falling back to page scrape", file=sys.stderr)
-    url = "https://www.maritimeelectric.com/outages/outages/grid-status/"
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        ),
-        "Accept":          "text/html,application/xhtml+xml",
-        "Accept-Language": "en-CA,en;q=0.9",
-        "Referer":         "https://www.maritimeelectric.com/",
-    }
-    try:
-        r2 = requests.get(url, headers=headers, timeout=TIMEOUT)
-        if not r2 or r2.status_code != 200:
-            return None
-        raw   = r2.text
-        # Strip FAQ section before scanning
-        for marker in ["what is load shedding", "frequently asked",
-                       "load shedding, or rotating outages, is a last resort"]:
-            idx = raw.lower().find(marker)
-            if idx > 500:
-                raw = raw[:idx]
-                break
-        raw_lower = raw.lower()
-        if any(p in raw_lower for p in ['class="red active"', "status-red active",
-                                         'data-level="red"']):
-            return {"level": "load_shedding", "label": "Load Shedding",
-                    "colour": "red", "status": "alert"}
-        if any(p in raw_lower for p in ['class="orange active"', "status-orange active",
-                                         'data-level="orange"']):
-            return {"level": "warning", "label": "Warning",
-                    "colour": "orange", "status": "warn"}
-        if any(p in raw_lower for p in ['class="yellow active"', "status-yellow active",
-                                         'data-level="yellow"']):
-            return {"level": "watch", "label": "Watch",
-                    "colour": "yellow", "status": "warn"}
-        return {"level": "normal", "label": "Normal",
-                "colour": "green", "status": "ok"}
-    except Exception as e:
-        print(f"  [WARN] GSI page scrape fallback — {e}", file=sys.stderr)
-        return None
+    return None
 
 
 # ── NEW: DataStream — PEI Surface Water Quality ──────────────────────────────
@@ -1407,64 +1395,77 @@ def fetch_charlottetown_cruise_schedule():
 
 # ── NEW: Northumberland Ferry Advisory Status ─────────────────────────────────
 
-def fetch_northumberland_ferry_status():
-    """
-    Scrapes ferries.ca/travel-advisories for active cancellations or advisories.
-
-    Returns dict: status ("Normal"/"Advisory"/"Cancellation"), advisories list.
-    """
-    import re as _re
-
-    url = "https://www.ferries.ca/travel-advisories"
-    s   = soup(url)
+def fetch_bridge():
+    """Confederation Bridge home page: its status line, any wind advisory, and the newest wind reading."""
+    s = soup("https://www.confederationbridge.com/")
     if not s:
         return None
+    text = re.sub(r"\s+", " ", s.get_text(" ", strip=True))
+    top  = re.split(r"Travel Advisor", text, maxsplit=1, flags=re.I)[0]
+    status = None
+    if re.search(r"running smoothly|open to all traffic", top, re.I):
+        status = ("Open", "ok", "")
+    elif re.search(r"(high.sided|certain (classes|types)|vehicles? towing)", top, re.I) or \
+            re.search(r"(traffic|bridge)[^.]{0,60}restrict|restrict\w*[^.]{0,30}(in effect|in place)", top, re.I):
+        status = ("Restrictions", "warn", "Some vehicles cannot cross — check confederationbridge.com")
+    elif re.search(r"(traffic|bridge)[^.]{0,60}clos(ed|ure)", top, re.I):
+        status = ("CLOSED", "alert", "Bridge closed — check confederationbridge.com")
+    advisory = ""
+    m = re.search(r"commencing\s+approximately\s+([\d:]+)\s*hrs,?\s+(\w+ \d+),? \d{4}"
+                  r"(?:\s+until\s+approximately\s+([\d:]+)\s*hrs,?\s+(\w+ \d+))?", text, re.I)
+    if m:
+        advisory = f"Wind may lead to restrictions from about {m[1]} on {m[2]}" + (f" to {m[3]} on {m[4]}" if m[3] else "")
+    elif re.search(r"wind warning advisory", text, re.I):
+        advisory = "The bridge has posted a wind advisory"
+    w = re.search(r"(\d{1,2}/\d{1,2}/\d{4} \d{1,2}:\d\d(?::\d\d)? [AP]M)\s+-?\d+\s*°\s*C\s+(\d+)\s*km/h\s+(\d+)\s*km/h", text)
+    return {"status": status, "advisory": advisory,
+            "wind": {"time": w[1] + " Atlantic", "speed": float(w[2]), "gust": float(w[3])} if w else None}
 
+
+def fetch_roads():
+    """Winter road reports from 511 PEI: (sections, covered, closed), or None."""
+    r = get("https://511.gov.pe.ca/api/v2/get/winterroads", params={"format": "json"})
     try:
-        page_text = s.get_text(separator=" ")
-
-        cancelled = bool(_re.search(
-            r"cancel(led|lation)|no\s+sailing|suspended|out\s+of\s+service",
-            page_text, _re.IGNORECASE
-        ))
-        advisory = bool(_re.search(
-            r"advisory|delay|rough|wind\s+warning|motion\s+sickness|reduced",
-            page_text, _re.IGNORECASE
-        ))
-
-        advisories = []
-        SKIP = {"cookie", "privacy", "copyright", "subscribe", "book now",
-                "reservation", "plan your trip"}
-        for tag in s.find_all(["p", "div", "li"]):
-            text = tag.get_text(strip=True)
-            if not (20 <= len(text) <= 400):
-                continue
-            if not _re.search(
-                r"cancel|advisory|delay|rough|wind|motion|suspended|engine|technical",
-                text, _re.IGNORECASE
-            ):
-                continue
-            if any(sk in text.lower() for sk in SKIP):
-                continue
-            if text not in advisories:
-                advisories.append(text[:200])
-
-        status = ("Cancellation" if cancelled else
-                  "Advisory"     if advisory or advisories else
-                  "Normal")
-
-        print(f"  [Ferry] status={status} advisories={len(advisories)}", file=sys.stderr)
-        return {
-            "status":         status,
-            "advisories":     advisories[:3],
-            "advisory_count": len(advisories),
-        }
-    except Exception as e:
-        print(f"  [WARN] Ferry status — {e}", file=sys.stderr)
+        rows = r.json() if r else None
+    except Exception:
+        rows = None
+    if not isinstance(rows, list):
         return None
+    seen = []
+    for x in rows:
+        c = " ".join(str(v) for k, v in x.items() if "condition" in k.lower() and v).lower() if isinstance(x, dict) else ""
+        if c and "no report" not in c:
+            seen.append(c)
+    if not seen:
+        return None
+    closed = sum("closed" in c for c in seen)
+    return len(seen), sum(bool(re.search(r"cover|snow|ice|slush|drift", c)) and "closed" not in c for c in seen), closed
 
 
-# ── NEW: PEI Lobster Ex-Vessel Price ─────────────────────────────────────────
+def fetch_northumberland_ferry_status():
+    """Wood Islands to Caribou ferry: off season, cancelled, advisory or normal. None if it cannot be read."""
+    s = soup("https://www.ferries.ca/ns-pei-ferry/schedule")
+    text = re.sub(r"\s+", " ", s.get_text(" ", strip=True)) if s else ""
+    if re.search(r"season has come to a close|seasonal service has ended", text, re.I) or TODAY.month in (1, 2, 3, 4):
+        m = re.search(r"service resumes on (\w+ \d+, \d{4})", text, re.I)
+        return {"status": "Off season", "note": f"Service resumes {m[1]}" if m else "Service resumes in May"}
+    a = soup("https://www.ferries.ca/travel-advisories")
+    if not a:
+        return None
+    # Only sentences that name this route; the menu names every route the company runs
+    hits = []
+    for tag in a.find_all(["p", "li", "td", "h2", "h3", "h4"]):
+        t = re.sub(r"\s+", " ", tag.get_text(" ", strip=True))
+        if 20 <= len(t) <= 500 and re.search(r"Wood Islands|Caribou", t) and "->" not in t \
+                and re.search(r"cancel|delay|advisor|suspend|wind", t, re.I):
+            hits.append(t)
+    if not hits:
+        if not re.search(r"Wood Islands|Caribou", a.get_text(" ")):
+            return None         # not the page we asked for
+        return {"status": "No advisory posted", "note": ""}
+    off = next((t for t in hits if re.search(r"cancel(l?ed|lation)|suspend", t, re.I) and not re.search(r"may (be|cause|result)", t, re.I)), None)
+    return {"status": "Cancellation" if off else "Advisory", "note": off or hits[0]}
+
 
 def fetch_pei_lobster_price():
     """
@@ -1583,7 +1584,7 @@ def build_cruise_discharge_card(cruise_data):
 
     status = "warn"  if ships_today > 0 else "manual"
     value  = (f"{ships_today} ship(s) in port today"
-              if ships_today else "No ships in port today")
+              if ships_today else "No ships in port today" if cruise_data else "see portcharlottetown.com")
 
     return {
         "label":   "Cruise Discharge Risk (Northumberland Strait)",
@@ -1619,6 +1620,8 @@ def scrape_energy():
         util   = round((nb / CABLE_CAP_MW) * 100, 1)
         upd    = grid.get("update_time", GENERATED)
         peaks  = grid.get("peaks", {})
+        src    = grid.get("source", "Maritime Electric")
+        record = max(PEAK_RECORD_MW, round(grid.get("peak_value") or 0))
 
         # Load trend arrow from previous 15-min reading
         trend      = grid.get("load_trend")
@@ -1628,46 +1631,46 @@ def scrape_energy():
 
         t1.append(indicator("Island System Load", f"{load:.1f}", unit="MW",
             status="alert" if load >= 380 else "warn" if load >= 300 else "ok",
-            note=(f"Extreme demand — load shedding risk. Record ~{PEAK_RECORD_MW} MW" if load >= 380
+            note=(f"Extreme demand — load shedding risk. Record: {record} MW" if load >= 380
                   else "Demand at or above cable import cap — on-island generation required" if load >= 300
                   else ""),
-            context=f"Peak record: ~{PEAK_RECORD_MW} MW (Jan/Feb){trend_str}{peak_str}",
-            source="Maritime Electric via reinvented.net", tier=1, date=upd))
+            context=f"Record: {record} MW (January 2026){trend_str}{peak_str}",
+            source=src, tier=1, date=upd))
 
         peak_import = peaks.get("imported")
         peak_imp_str = f"  ·  Today's peak import: {peak_import} MW" if peak_import else ""
         t1.append(indicator("NB Cable Utilization", f"{util}",
             unit=f"% of {CABLE_CAP_MW} MW cap  ({nb:.0f} MW imported)",
             status="alert" if util >= 95 else "warn" if util >= 80 else "ok",
-            note=("Cables at capacity — load shedding imminent" if util >= 95
+            note=("Imports at the limit — more on-island generation needed" if util >= 95
                   else "High cable utilization — grid stress elevated" if util >= 80 else ""),
-            context=f"4 subsea cables — hard physical limit{peak_imp_str}",
-            source="Maritime Electric via reinvented.net", tier=1, date=upd,
-            banner=f"NB cable import at {util}% — load shedding risk" if util >= 95 else ""))
+            context=f"4 subsea cables rated for 560 MW together, limited to 300 MW by the New Brunswick grid and the need for a spare{peak_imp_str}",
+            source=src, tier=1, date=upd,
+            banner=f"Imports are at {util}% of the 300 MW limit" if util >= 95 else ""))
 
         wpct = round((wind / load * 100), 1) if load > 0 else 0
         t1.append(indicator("Wind Generation", f"{wind:.1f}",
             unit=f"MW  ({wpct}% of load)",
             context="~204 MW installed wind capacity on PEI",
-            source="Maritime Electric via GPEI", tier=1, date=upd))
+            source=src, tier=1, date=upd))
 
         t2.append(indicator("Solar Generation", f"{solar:.1f}", unit="MW",
             context="Slemon Park, Sunbank + batteries",
-            source="Maritime Electric via GPEI", tier=2, date=upd))
+            source=src, tier=2, date=upd))
         t2.append(indicator("On-Island Fossil Fuel", f"{fossil:.1f}", unit="MW",
             status="alert" if fossil > 60 else "warn" if fossil > 20 else "ok",
             note=("Heavy fossil dispatch — near peak capacity event" if fossil > 60
                   else "Combustion turbines running — grid under pressure" if fossil > 20 else ""),
             context="Combustion turbines — last resort backup",
-            source="Maritime Electric via GPEI", tier=2, date=upd))
+            source=src, tier=2, date=upd))
         t2.append(indicator("NB Import", f"{nb:.0f}",
             unit=f"MW  (cap: {CABLE_CAP_MW} MW)",
             status="alert" if nb >= 285 else "warn" if nb >= 240 else "ok",
-            source="Maritime Electric via GPEI", tier=2, date=upd))
+            source=src, tier=2, date=upd))
 
         chart = dict(load=round(load,1), wind=round(wind,1), solar=round(solar,1),
                      fossil=round(fossil,1), nb_import=round(nb,1),
-                     cable_cap=CABLE_CAP_MW, peak_record=PEAK_RECORD_MW, updated=upd)
+                     cable_cap=CABLE_CAP_MW, peak_record=record, updated=upd)
     else:
         for lbl in ["Island System Load", "NB Cable Utilization", "Wind Generation"]:
             t1.append(manual(lbl, "unavailable", source="Maritime Electric via GPEI", tier=1,
@@ -1686,34 +1689,9 @@ def scrape_energy():
             "normal":        "",
         }.get(gsi.get("level", "normal"), "")
 
-        # ── MW sanity check — override page scrape if live data contradicts it ──
-        # Load shedding requires: load near/above 300 MW AND fossil fuel running
-        # AND/OR outage customers > 0. If load is low and fossil is 0, it's Normal.
-        if grid and gsi.get("level") == "load_shedding":
-            load_mw   = grid.get("load",   0)
-            fossil_mw = grid.get("fossil", 0)
-            if load_mw < 340 and fossil_mw < 5:
-                print(f"  [GSI] Overriding false alert: load={load_mw} fossil={fossil_mw}",
-                      file=sys.stderr)
-                gsi_val, gsi_status, gsi_note = "Normal", "ok", ""
-                gsi["level"] = "normal"
-
-        # Warning also requires load >= 270 MW to be plausible
-        if grid and gsi.get("level") == "warning":
-            if grid.get("load", 0) < 250:
-                gsi_val, gsi_status, gsi_note = "Normal", "ok", ""
-                gsi["level"] = "normal"
-
     else:
-        # Fallback: derive status entirely from live MW load data
-        if grid and grid.get("load", 0) >= 380:
-            gsi_val, gsi_status = "Critical Load", "alert"
-            gsi_note = f"Load {grid['load']:.0f} MW — load shedding risk"
-        elif grid and grid.get("load", 0) >= 300:
-            gsi_val, gsi_status = "High Demand", "warn"
-            gsi_note = f"Load {grid['load']:.0f} MW — at cable import cap"
-        else:
-            gsi_val, gsi_status, gsi_note = "Normal", "ok", ""
+        gsi_val, gsi_status = "see maritimeelectric.com", "manual"
+        gsi_note = "The utility's own index could not be read"
 
     t1.append(indicator("Grid Status Index", gsi_val, status=gsi_status, note=gsi_note,
         context="maritimeelectric.com/outages/outages/grid-status",
@@ -1723,18 +1701,21 @@ def scrape_energy():
 
     # Outage customers
     s2    = soup("https://poweroutage.com/ca/utility/1370")
-    o_val, o_status = None, "ok"
+    o_val, o_status, o_when = None, "ok", ""
     if s2:
-        m2 = re.search(r"([\d,]+)\s+(?:customers?|cust)", s2.get_text(" ", strip=True), re.I)
-        if m2:
-            o_val   = m2.group(1)
-            n       = int(o_val.replace(",", ""))
+        txt = s2.get_text(" ", strip=True)
+        m2  = re.search(r"Utility Outages:?\s*([\d,]+)", txt, re.I)
+        m3  = re.search(r"Last Updated:?\s*(\d{1,2})/(\d{1,2})/(\d{4})\s+([\d:]+ [AP]M)", txt, re.I)
+        if m2 and m3 and (days_old(f"{m3[3]}-{int(m3[1]):02d}-{int(m3[2]):02d}") or 0) <= 1:
+            o_val    = m2.group(1)
+            o_when   = f"{m3[3]}-{int(m3[1]):02d}-{int(m3[2]):02d} {m3[4]} UTC"
+            n        = int(o_val.replace(",", ""))
             o_status = "alert" if n > 5000 else "warn" if n > 500 else "ok"
 
     t1.append(indicator("Outage Customers", o_val or "check map",
         unit="customers affected" if o_val else "",
         status=o_status if o_val else "manual",
-        source="poweroutage.com / Maritime Electric", tier=1, date=GENERATED))
+        source="poweroutage.com, from Maritime Electric's map" if o_val else "maritimeelectric.com/outages", tier=1, date=o_when))
 
     t2.append(manual("Summerside Utility Status", "see summerside.ca/electric",
         source="City of Summerside Electric Utility", tier=2))
@@ -1770,21 +1751,10 @@ def scrape_energy():
 def scrape_water():
     t1, t2, t3 = [], [], []
 
-    s = soup("https://www.princeedwardisland.ca/en/feature/boil-water-advisories")
-    count, bw_status, bw_note = 0, "ok", ""
-    if s:
-        text  = s.get_text(" ", strip=True)
-        m     = re.search(r"(\d+)\s+(?:active|current)\s+(?:boil.water|advisory)", text, re.I)
-        count = int(m.group(1)) if m else len([li for li in s.find_all("li")
-                    if "boil" in li.get_text().lower() or "advisory" in li.get_text().lower()])
-        if count > 0:
-            bw_status = "alert" if count > 5 else "warn"
-            bw_note   = f"{count} active advisory/advisories — check GPEI site"
-
-    t1.append(indicator("Boil Water Advisories", str(count),
-        unit="active", status=bw_status, note=bw_note,
-        context="100% groundwater province — unique in Canada",
-        source="GPEI Environment, Energy and Climate Action", tier=1, date=GENERATED))
+    # The province posts what to do in an advisory, but no list or count of those in effect
+    t1.append(manual("Boil Water Advisories", "see Chief Public Health Office",
+        source="PEI Department of Health and Wellness", tier=1,
+        note="The province posts no live list, so this board cannot say whether any are in effect"))
 
     # ── Groundwater level anomaly — OD0038 ──────────────────────────────────
     gw = fetch_groundwater_level_pei()
@@ -1818,6 +1788,11 @@ def scrape_water():
                      if mz < -0.5 else
                      "near seasonal normal")
 
+        if (days_old(period) or 0) > 200:
+            gw_status = "manual"
+            direction = f"The newest readings the province has published are from {period}. They say nothing about today."
+            gw_note   = ""
+
         worst = gw['well_details'][0] if gw['well_details'] else None
         ctx_parts = [f"{n} observation wells", f"Period: {period}"]
         if worst and worst['z'] > 0.5:
@@ -1832,7 +1807,7 @@ def scrape_water():
             note=gw_note if gw_note else direction,
             context=" · ".join(ctx_parts),
             source="GPEI EECA Groundwater Level Monitoring (OD0038)",
-            tier=2, date=GENERATED))
+            tier=2, date=period))
     else:
         t2.append(manual("Aquifer Level — PEI", "see princeedwardisland.ca",
             source="GPEI EECA — OD0038", tier=2,
@@ -1857,6 +1832,8 @@ def scrape_water():
                   f"Moderate nitrate levels — {pct}% of recent samples above 10 mg/L"
                   if n_stat == "warn" else "")
 
+        if (days_old(upd) or 0) > 200:
+            n_stat, n_note = "manual", f"The newest samples published are from {upd}"
         t3.append(indicator("Nitrate-N (Watersheds)", f"{m:.1f}",
             unit=f"mg/L mean · {sites} sites · {upd}",
             status=n_stat,
@@ -1865,7 +1842,7 @@ def scrape_water():
                      f"Provincial mean: {nitrate['mean_recent']} mg/L · "
                      f"Health Canada limit: 10 mg/L"),
             source="GPEI EECA — Drinking Water Quality (OD0039)",
-            tier=3, date=GENERATED))
+            tier=3, date=str(upd)))
     else:
         t3.append(manual("Nitrate Risk (Agricultural)", "ongoing monitoring",
             source="GPEI Environment, Energy and Climate Action", tier=3,
@@ -1875,6 +1852,8 @@ def scrape_water():
 
     # ── DataStream — Dissolved Oxygen, pH, Turbidity ─────────────────────────
     ds = fetch_datastream_pei_surface_water()
+    # This source can return samples decades old; only a recent one is worth showing
+    ds = {k: v for k, v in (ds or {}).items() if (days_old(v["date"]) or 9999) <= 550}
     if ds:
         do = ds.get("do")
         if do:
@@ -2140,11 +2119,12 @@ def scrape_health():
 
     aqhi = fetch_aqhi_pei()
     if aqhi is not None:
+        aqhi, seen = aqhi
         t1.append(indicator("AQHI — Charlottetown", f"{aqhi:.0f}", unit="/10",
             status="alert" if aqhi >= 7 else "warn" if aqhi >= 4 else "ok",
             note=("High risk — reduce outdoor exertion" if aqhi >= 7
                   else "Moderate risk for sensitive groups" if aqhi >= 4 else ""),
-            source="Environment and Climate Change Canada", tier=1, date=GENERATED))
+            source="Environment and Climate Change Canada", tier=1, date=seen))
     else:
         t1.append(manual("AQHI — Charlottetown", "see weather.gc.ca",
             source="Environment and Climate Change Canada", tier=1))
@@ -2161,8 +2141,10 @@ def scrape_health():
 
         if hosp_data.get("closed"):
             msg = hosp_data.get("message", "ED closed")
-            ind = indicator(name, "Closed", status="alert",
-                note=msg[:120] if msg else "ED temporarily closed",
+            # A posted closing time is part of the week; a staff shortage is not
+            short = bool(re.search(r"shortage|staff|unexpected|temporar", msg or "", re.I))
+            ind = indicator(name, "Closed", status="alert" if short else "warn",
+                note=msg[:200] if msg else "ED temporarily closed",
                 source="Health PEI / GPEI", tier=tier, date=upd,
                 banner=f"{name} — {msg[:80]}" if is_tier1 else "")
             return ind
@@ -2238,22 +2220,12 @@ def scrape_health():
             source="Health PEI — Montague", tier=2))
 
     # ── Respiratory illness surveillance ─────────────────────────────────────
-    s = soup("https://www.princeedwardisland.ca/en/information/health-pei/respiratory-illness-surveillance")
-    flu_val, flu_status, flu_note = "Normal", "ok", ""
-    if s:
-        text = s.get_text(" ", strip=True).lower()
-        if "elevated" in text or "increased activity" in text:
-            flu_val, flu_status, flu_note = "Elevated", "warn", "Respiratory illness above seasonal baseline"
-        elif "high" in text and "activity" in text:
-            flu_val, flu_status, flu_note = "High", "alert", "High respiratory illness — increased system pressure"
-
-    t2.append(indicator("Respiratory Illness Activity", flu_val,
-        status=flu_status, note=flu_note,
-        source="Health PEI", tier=2, date=GENERATED))
+    t2.append(manual("Respiratory Illness Activity", "see Health PEI",
+        source="Health PEI", tier=2, note="No figure that a program can read has been found"))
 
     t3.append(manual("Patients Without a Doctor", "see Health PEI / CFPC",
         source="Health PEI", tier=3,
-        note="PEI has ongoing primary care challenges — lowest physician ratio in Canada"))
+        note="The patient registry lists Islanders without a family doctor or nurse practitioner"))
 
     return {"tiers": {
         "tier1": {"label": "Critical Infrastructure", "indicators": t1},
@@ -2267,69 +2239,48 @@ def scrape_health():
 def scrape_transport():
     t1, t2, t3 = [], [], []
 
-    s = soup("https://www.confederationbridge.com/bridge-conditions")
-    br_val, br_status, br_note = "Open", "ok", ""
-    if s:
-        text = s.get_text(" ", strip=True).lower()
-        if "closed" in text:
-            br_val, br_status, br_note = "CLOSED", "alert", "Bridge closed — check confederationbridge.com"
-        elif any(w in text for w in ["restriction","caution","commercial","one-lane","one lane"]):
-            br_val, br_status, br_note = "Restrictions", "warn", "Vehicle restrictions — check confederationbridge.com"
+    bridge = fetch_bridge()
+    if bridge and bridge["status"]:
+        br_val, br_status, br_note = bridge["status"]
+        if bridge["advisory"] and br_status == "ok":
+            br_status, br_note = "warn", bridge["advisory"]
+        t1.append(indicator("Confederation Bridge", br_val, status=br_status, note=br_note,
+            context="12.9 km fixed link — primary supply corridor",
+            source="confederationbridge.com", tier=1, date=GENERATED,
+            banner="Confederation Bridge CLOSED — primary land supply route affected" if br_status == "alert" else ""))
+    else:
+        t1.append(manual("Confederation Bridge", "see confederationbridge.com",
+            source="confederationbridge.com", tier=1, note="The bridge's status could not be read"))
 
-    t1.append(indicator("Confederation Bridge", br_val, status=br_status, note=br_note,
-        context="12.9 km fixed link — primary supply corridor",
-        source="confederationbridge.com", tier=1, date=GENERATED,
-        banner="Confederation Bridge CLOSED — primary land supply route affected" if br_status == "alert" else ""))
-
-    wx_br = fetch_open_meteo(BRIDGE_LAT, BRIDGE_LON,
-                             params="wind_speed_10m,wind_gusts_10m,temperature_2m")
-    if wx_br and wx_br.get("wind_gusts_10m") is not None:
-        gust = wx_br["wind_gusts_10m"]
-        spd  = wx_br.get("wind_speed_10m", 0)
+    wind = bridge and bridge["wind"]
+    if wind:
+        gust, spd, seen, src = wind["gust"], wind["speed"], wind["time"], "confederationbridge.com, measured on the bridge"
+    else:
+        wx_br = fetch_open_meteo(BRIDGE_LAT, BRIDGE_LON, params="wind_speed_10m,wind_gusts_10m") or {}
+        gust, spd, seen, src = wx_br.get("wind_gusts_10m"), wx_br.get("wind_speed_10m") or 0, GENERATED, "Open-Meteo estimate (Borden-Carleton)"
+    if gust is not None:
         t2.append(indicator("Wind Gust (Bridge Area)", f"{gust:.0f}",
             unit="km/h",
-            status="alert" if gust > 110 else "warn" if gust > 90 else "ok",
-            note=("Bridge may be closed to all traffic" if gust > 110
-                  else "High-sided vehicle restrictions likely" if gust > 90 else ""),
+            status="alert" if spd >= 105 else "warn" if gust > 85 or spd > 70 else "ok",
+            note=("At this wind the bridge has closed to all traffic" if spd >= 105
+                  else "High-sided vehicles are usually restricted at this wind" if gust > 85 or spd > 70 else ""),
             context=f"Sustained: {spd:.0f} km/h",
-            source="Open-Meteo (Borden-Carleton)", tier=2, date=GENERATED))
+            source=src, tier=2, date=seen))
     else:
-        t2.append(manual("Wind Gust (Bridge Area)", "see weather.gc.ca",
-            source="Environment Canada", tier=2))
+        t2.append(manual("Wind Gust (Bridge Area)", "see confederationbridge.com",
+            source="confederationbridge.com", tier=2))
 
     # ── Northumberland Ferry — live advisory status ──────────────────────────
-    ferry_status = fetch_northumberland_ferry_status()
-    in_season    = TODAY.month in range(5, 13)
-    if ferry_status and in_season:
-        ferry_ind_status = (
-            "alert" if ferry_status["status"] == "Cancellation" else
-            "warn"  if ferry_status["status"] == "Advisory"     else
-            "ok"
-        )
-        ferry_note = ferry_status["advisories"][0] if ferry_status["advisories"] else ""
-        t2.append(indicator("Northumberland Ferry", ferry_status["status"],
-            unit="Wood Islands ↔ Pictou",
-            status=ferry_ind_status,
-            note=ferry_note[:120] if ferry_note else "",
-            context="Seasonal alternate crossing (May–Dec) · 75 min · 8 sailings/day peak",
-            source="ferries.ca/travel-advisories", tier=2, date=GENERATED))
-    elif in_season:
-        # Fallback if scrape fails — use old simple check
-        s2 = soup("https://www.ferries.ca/northumberland/schedule/")
-        f_val, f_status = "In Season", "ok"
-        if s2:
-            ft = s2.get_text(" ", strip=True).lower()
-            if "cancel" in ft or "suspend" in ft:
-                f_val, f_status = "Disruption", "warn"
-        t2.append(indicator("Northumberland Ferry", f_val,
-            unit="Wood Islands ↔ Pictou", status=f_status,
-            context="Seasonal alternate crossing (May–Dec) · 75 min",
-            source="ferries.ca", tier=2, date=GENERATED))
+    ferry = fetch_northumberland_ferry_status()
+    if ferry is None:
+        t2.append(manual("Northumberland Ferry", "see ferries.ca",
+            source="ferries.ca", tier=2, note="The ferry's status could not be read"))
     else:
-        t2.append(indicator("Northumberland Ferry", "Off Season",
-            unit="Resumes May",
-            status="manual",
-            context="Wood Islands ↔ Pictou · 75 min crossing",
+        t2.append(indicator("Northumberland Ferry", ferry["status"],
+            unit="Wood Islands ↔ Caribou, NS",
+            status={"Cancellation": "alert", "Advisory": "warn", "Off season": "manual"}.get(ferry["status"], "ok"),
+            note=ferry["note"][:200],
+            context="Seasonal alternate crossing (May–Dec) · 75 min",
             source="ferries.ca", tier=2, date=GENERATED))
 
     # ── Port Charlottetown — Cruise Ship Arrivals ────────────────────────────
@@ -2356,33 +2307,33 @@ def scrape_transport():
             note="~60–80 calls/year; primary cultural tourism driver"))
 
     metar = fetch_metar("CYYG")
-    if metar:
-        fcat = metar.get("fltcat", metar.get("flightCategory", "VFR"))
-        vis  = metar.get("visib")
-        ceil = metar.get("ceil")
+    if metar and metar.get("rawOb"):
+        fcat, vis, ceil = flight_category(metar)
         raw  = metar.get("rawOb", "")
-        m_status = ("alert" if fcat == "LIFR" else "warn" if fcat in ("IFR","MVFR") else "ok")
-        t2.append(indicator("Charlottetown Airport (YYG)", fcat or "VFR",
+        m_status = ("alert" if fcat == "LIFR" else "warn" if fcat == "IFR" else "ok")
+        words = {"VFR": "Good visibility", "MVFR": "Low cloud or haze", "IFR": "Low visibility or cloud", "LIFR": "Very low visibility or cloud"}
+        t2.append(indicator("Charlottetown Airport (YYG)", words[fcat],
             status=m_status,
-            note=(f"Low visibility — delays likely. Vis: {vis}SM  Ceil: {ceil}ft"
+            note=("Delays are possible. " + (f"Visibility {vis:g} miles. " if vis is not None else "") + (f"Cloud at {ceil:,} ft." if ceil else "")
                   if m_status in ("alert","warn") else ""),
-            context=f"METAR: {raw[:55]}" if raw else "",
+            context=raw[:70],
             source="AviationWeather.gov METAR", tier=2, date=GENERATED))
     else:
         t2.append(manual("Charlottetown Airport (YYG)", "see flightaware.com/CYYG",
             source="Charlottetown Airport Authority", tier=2))
 
-    s3 = soup("https://www.princeedwardisland.ca/en/feature/road-conditions")
-    r_val, r_status = "Normal", "ok"
-    if s3:
-        rt = s3.get_text(" ", strip=True).lower()
-        if "closed" in rt:
-            r_val, r_status = "Closures reported", "warn"
-        elif any(w in rt for w in ["ice","snow","blowing","slippery"]):
-            r_val, r_status = "Winter conditions", "warn"
-
-    t2.append(indicator("Island Road Conditions", r_val, status=r_status,
-        source="GPEI Transportation and Infrastructure", tier=2, date=GENERATED))
+    roads = fetch_roads()
+    if roads:
+        n, covered, closed = roads
+        t2.append(indicator("Island Road Conditions",
+            f"{closed} closed" if closed else f"{covered} of {n} covered" if covered else "Mostly bare",
+            unit=f"{n} road sections reported",
+            status="alert" if closed else "warn" if covered else "ok",
+            context="Snow or ice on part or all of the road counts as covered",
+            source="Prince Edward Island 511", tier=2, date=GENERATED))
+    else:
+        t2.append(manual("Island Road Conditions", "see 511.gov.pe.ca",
+            source="Prince Edward Island 511", tier=2, note="Road reports could not be read"))
 
     t3.append(manual("Bridge Commercial Traffic", "see confederationbridge.com",
         source="Strait Crossing Bridge Ltd", tier=3,
@@ -2438,7 +2389,11 @@ def fetch_hmip_table(geo_id, geo_type, geo_name, table_id):
             if not cells:
                 continue
             # Values at odd indices, reliability codes at even indices after col 0
-            results[cells[0]] = dict(zip(col_heads[1::2], cells[1::2]))
+            vals  = cells[1::2]
+            heads = col_heads[1:] if len(col_heads) - 1 == len(vals) else col_heads[1::2]
+            if len(heads) != len(vals):
+                raise ValueError(f"{len(heads)} headings for {len(vals)} values")
+            results[cells[0]] = dict(zip(heads, vals))
         return results
     except Exception as e:
         print(f"  [WARN] HMiP table {table_id} geo={geo_id}: {e}",
@@ -2477,7 +2432,9 @@ def fetch_pei_vacancy():
     pei_total,  pei_period  = _hmip_latest(pei,  'Total')
     chrl_total, chrl_period = _hmip_latest(chrl, 'Total')
     pei_2br,    _           = _hmip_latest(pei,  '2 Bedroom')
-    chrl_2br,   _           = _hmip_latest(chrl, '2 Bedroom')
+    chrl_2br,   two_period  = _hmip_latest(chrl, '2 Bedroom')
+    if two_period != chrl_period:      # CMHC withheld this year's figure
+        chrl_2br = None
 
     if pei_total is not None:
         print(f"  [Vacancy] PEI={pei_total}% ({pei_period}) "
@@ -2520,6 +2477,8 @@ def fetch_pei_avg_rent():
         'pei_period': pei_period,
         'chrl_2br':   chrl_2br,
         'chrl_total': chrl_total,
+        'chrl_period': chrl_period,
+        'chrl_2022':  _hmip_latest({k: v for k, v in (chrl or {}).items() if '2022' in k}, '2 Bedroom')[0],
     }
 
 
@@ -2582,23 +2541,16 @@ def fetch_pei_housing_starts():
     monthly = _fetch_csv_zip(
         "https://www150.statcan.gc.ca/n1/tbl/csv/34100135-eng.zip")
     if monthly:
-        pei_monthly = [r for r in monthly
-                       if 'Prince Edward Island' in r.get('GEO', '')
-                       and 'Total' in r.get('Type of unit', '')
-                       and 'Seasonally' not in r.get('Seasonal adjustment', '')]
-        pei_monthly.sort(key=lambda r: r.get('REF_DATE', ''))
-        if pei_monthly:
-            result['latest_month'] = pei_monthly[-1].get('REF_DATE', '')
-            # Trailing 12-month sum
-            last_12 = pei_monthly[-12:]
-            vals = []
-            for row in last_12:
-                try:
-                    vals.append(float(row['VALUE']))
-                except (ValueError, KeyError):
-                    pass
-            if vals:
-                result['trailing_12m'] = int(sum(vals))
+        quarters = {}
+        for q in monthly:
+            if (q.get('GEO', '').strip() == 'Prince Edward Island' and q.get('VALUE')
+                    and q.get('Housing estimates', '').strip() == 'Housing starts'
+                    and q.get('Type of unit', '').strip() == 'Total units'):
+                quarters[q['REF_DATE']] = float(q['VALUE'])
+        last = sorted(quarters)[-4:]
+        if len(last) == 4 and int(last[-1][:4]) * 12 + int(last[-1][5:7]) - int(last[0][:4]) * 12 - int(last[0][5:7]) == 9:
+            result['trailing_12m'] = int(sum(quarters[k] for k in last))
+            result['latest_month'] = last[-1]
 
     if result:
         print(f"  [Starts] annual={result.get('annual_starts')} "
@@ -2713,19 +2665,18 @@ def scrape_housing():
     chrl_2br_rent = rent.get('chrl_2br') if rent else None
     rent_period   = rent.get('chrl_period', '') if rent else ''
     if chrl_2br_rent is not None:
-        # Context: 2022=$927, 2023=$910, 2024=$1,004, 2025=$1,066 (Charlottetown)
-        rent_status = ("alert" if chrl_2br_rent > 1400 else
-                       "warn"  if chrl_2br_rent > 1100 else "ok")
+        base = rent.get("chrl_2022")
+        rent_status = "warn" if base and chrl_2br_rent > base * 1.2 else "ok"
         pei_2br_rent = rent.get('pei_2br')
         rent_ctx = []
         if pei_2br_rent:
             rent_ctx.append(f"PEI province avg: ${pei_2br_rent:,.0f}")
-        rent_ctx.append("2022 baseline: $927")
+        if base:
+            rent_ctx.append(f"October 2022: ${base:,.0f}")
         t2.append(indicator("Avg 2BR Rent — Charlottetown", f"${chrl_2br_rent:,.0f}",
             unit=f"per month ({rent_period})",
             status=rent_status,
-            note=(f"${chrl_2br_rent - 927:+,.0f} vs 2022 baseline"
-                  if chrl_2br_rent else ""),
+            note=f"{(chrl_2br_rent / base - 1) * 100:+.0f}% since October 2022" if base else "",
             context=" · ".join(rent_ctx),
             source="CMHC Housing Market Information Portal",
             tier=2, date=GENERATED))
@@ -2745,7 +2696,7 @@ def scrape_housing():
         chg_str = f"{ann - prev:+,} vs {starts.get('prev_year','prev yr')}" if prev else ""
         ctx = [f"Provincial target: 2,000/yr"]
         if t12m:
-            ctx.append(f"Trailing 12m: {t12m:,}")
+            ctx.append(f"Last four quarters, from {starts.get('latest_month')} back: {t12m:,}")
         t2.append(indicator("Housing Starts — PEI", f"{ann:,}",
             unit=f"units ({yr})",
             status=start_status,
@@ -2786,7 +2737,7 @@ def scrape_housing():
         t3.append(indicator("PEI Province Vacancy Rate", f"{pei_vac}",
             unit=f"% ({vacancy.get('pei_period','')})",
             status=("alert" if pei_vac < 1.0 else
-                    "warn"  if pei_vac < 2.0 else "ok"),
+                    "warn"  if pei_vac < 3.5 else "ok"),
             context=(f"2BR: {vacancy.get('pei_2br')}% · "
                      f"Charlottetown: {chrl_vac}% · "
                      f"Balanced: 3.5–4.0%"),
@@ -2882,25 +2833,21 @@ def scrape_financial():
 def scrape_public_safety():
     t1, t2, t3 = [], [], []
 
-    count, wx_status, wx_text = fetch_wx_alerts_pei()
-    t1.append(indicator("Weather Alerts (PEI)", str(count),
-        unit="active alerts", status=wx_status,
-        note=wx_text if count > 0 else "",
-        context="ECCC public alerting — Alert Ready",
-        source="Environment and Climate Change Canada", tier=1, date=GENERATED,
-        banner=f"Weather warning active: {wx_text}" if wx_status == "alert" else ""))
+    wx = fetch_wx_alerts_pei()
+    if wx:
+        count, wx_status, wx_text = wx
+        t1.append(indicator("Weather Alerts (PEI)", str(count),
+            unit="in effect", status=wx_status, note=wx_text,
+            context="Warnings, watches, advisories and statements",
+            source="Environment and Climate Change Canada", tier=1, date=GENERATED,
+            banner=f"In effect: {wx_text}" if wx_status == "alert" else ""))
+    else:
+        t1.append(manual("Weather Alerts (PEI)", "see weather.gc.ca",
+            source="Environment and Climate Change Canada", tier=1, note="Alerts could not be read"))
 
-    s = soup("https://www.princeedwardisland.ca/en/topic/emergency-management")
-    emo_val, emo_status, emo_note = "Normal", "ok", ""
-    if s:
-        text = s.get_text(" ", strip=True).lower()
-        if "state of emergency" in text:
-            emo_val, emo_status, emo_note = "State of Emergency", "alert", "Provincial SOE declared"
-        elif "elevated" in text:
-            emo_val, emo_status = "Elevated", "warn"
-
-    t1.append(indicator("PEI EMO Status", emo_val, status=emo_status, note=emo_note,
-        source="PEI Emergency Measures Organization", tier=1, date=GENERATED))
+    t1.append(manual("PEI EMO Status", "see PEI Emergency Measures",
+        source="PEI Emergency Measures Organization", tier=1,
+        note="No status that a program can read is published"))
 
     # ── Charlottetown Harbour Water Level — CHS IWLS API ────────────────────
     wl = fetch_charlottetown_water_level()
@@ -3094,12 +3041,12 @@ def scrape_food():
         yoy = fd.get("yoy_pct")
         f_stat = "alert" if yoy and yoy > 6.0 else "warn" if yoy and yoy > 3.5 else "ok"
         yoy_str = f"+{yoy}%" if yoy is not None and yoy >= 0 else f"{yoy}%" if yoy is not None else "n/a"
-        t2.append(indicator("Food Prices (PEI)", yoy_str,
+        t2.append(indicator("Grocery Price Change (PEI)", yoy_str,
             unit=f"YoY  ·  index: {fd['index']:.1f}  ·  {fd['ref_period']}",
             status=f_stat,
             note=("Food inflation well above national target — significant pressure on island households"
                   if f_stat == "alert" else
-                  "Food inflation above Bank of Canada 2% target" if f_stat == "warn" else ""),
+                  "Groceries rising faster than the 2% inflation target" if f_stat == "warn" else ""),
             context="Island logistics premium: all non-local food crosses the Confederation Bridge",
             source="Statistics Canada table 18-10-0004", tier=2, date=GENERATED))
         # ── Gasoline price — IRAC (primary) or StatCan (fallback) ────────────
@@ -3120,7 +3067,7 @@ def scrape_food():
             if furnace:
                 ctx_parts.append(f"Furnace oil max: {furnace:.1f}¢/L")
             ctx_parts.append("IRAC regulated — updates Tue & Fri")
-            t2.append(indicator("Gasoline — PEI (IRAC max)",
+            t2.append(indicator("Gasoline — PEI (regulated minimum)",
                 f"{p:.1f}",
                 unit=f"¢/L self-serve min  ·  {eff}",
                 status=g_stat,

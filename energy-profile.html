@@ -76,18 +76,18 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
   </div>
 
   <div class="hero-label">What's at stake — Energy</div>
-  <h1 class="hero-title">One Cable.<br>One Province.</h1>
-  <p class="hero-subtitle">PEI generates a fraction of its own electricity. The rest arrives via a single undersea cable from New Brunswick — a geographic dependency unlike any other Canadian province.</p>
+  <h1 class="hero-title">Four Cables.<br>One Province.</h1>
+  <p class="hero-subtitle">PEI generates a fraction of its own electricity. The rest arrives through four undersea cables from New Brunswick, which can bring in only so much at once.</p>
   <hr class="hero-rule">
 
   <div class="fact-strip">
     <div class="fact-card">
       <div class="fact-num">300 MW</div>
-      <div class="fact-label">maximum capacity of the NB Power submarine cable interconnect</div>
+      <div class="fact-label">most that can be imported from New Brunswick. The four cables are rated for 560 MW together</div>
     </div>
     <div class="fact-card">
-      <div class="fact-num">403 MW</div>
-      <div class="fact-label">all-time PEI peak demand — January 25, 2026 at 5:44 PM</div>
+      <div class="fact-num">404 MW</div>
+      <div class="fact-label">all-time PEI peak demand, in January 2026</div>
     </div>
     <div class="fact-card">
       <div class="fact-num">~30%</div>
@@ -95,20 +95,20 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
     </div>
     <div class="fact-card">
       <div class="fact-num">86,000</div>
-      <div class="fact-label">Maritime Electric customers — every home and business on PEI</div>
+      <div class="fact-label">Maritime Electric customers. Summerside has its own utility</div>
     </div>
   </div>
 
   <div class="section">
     <h2 class="section-title">The grid dependency</h2>
     <div class="section-body">
-      <p>Maritime Electric, PEI's primary utility, serves roughly 86,000 customers across the island. (Summerside operates its own municipal electric utility serving approximately 9,000 customers.) At any given moment, the vast majority of electricity consumed on PEI is generated in New Brunswick and transmitted via submarine cable across the Northumberland Strait.</p>
+      <p>Maritime Electric, PEI's primary utility, serves roughly 86,000 customers across the island. (Summerside operates its own municipal electric utility serving approximately 9,000 customers.) At any given moment, the vast majority of electricity consumed on PEI is generated in New Brunswick and transmitted by submarine cables across the Northumberland Strait.</p>
 
       <div class="cable-diagram">
         <div class="flow">
           <span class="node">NB Power grid</span>
           <span class="arrow">→</span>
-          <span class="node">Submarine cable<br><small>~300 MW cap</small></span>
+          <span class="node">Four submarine cables<br><small>300 MW limit</small></span>
           <span class="arrow">→</span>
           <span class="node">Maritime Electric<br><small>PEI distribution</small></span>
           <span class="arrow">→</span>
@@ -119,20 +119,20 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
           <span class="arrow">→</span>
           <span class="node" style="opacity:.6">On-island grid<br><small>variable output</small></span>
         </div>
-        <div class="note">On peak winter evenings, PEI demand can exceed cable capacity — requiring load management or controlled outages.</div>
+        <div class="note">On peak winter evenings, PEI demand can exceed the import limit — so on-island turbines have to make up the rest.</div>
       </div>
 
-      <p>This structure creates a supply chain with a single critical chokepoint. A cable failure during a January cold snap — when demand peaks between 6–10 AM and 4–9 PM — would immediately push the island beyond what on-island generation can supply. On-island backup consists primarily of combustion turbines and whatever wind is producing at that moment.</p>
-      <p>The January 2026 all-time demand record of <strong>403 MW</strong> exceeded the cable's 300 MW rated capacity, meaning load was managed through some combination of demand response, on-island generation, and real-time import management. The cable is physically rated higher than 300 MW in short bursts, but sustained operation above that level stresses the infrastructure.</p>
+      <p>This makes the crossing a critical chokepoint. The 300 MW limit is set so that the Island can lose one cable and stay supplied. Losing more than one in a January cold snap, when demand peaks between 6–10 AM and 4–9 PM, would leave more demand than on-island generation can meet. That generation is mainly combustion turbines and whatever wind is blowing at the time.</p>
+      <p>The January 2026 record of <strong>404 MW</strong> was well above the 300 MW import limit. From January 24 to 26, demand stayed above 300 MW for 69 hours in a row, and Maritime Electric ran its combustion turbines for 60 of them. The limit does not come from the cables alone. It reflects the capacity of the New Brunswick grid and the need to keep supplying the Island if one cable fails. Maritime Electric is seeking an increase. Sources: <a href="https://irac.pe.ca/wp-content/uploads/2026-Integrated-System-Plan-December-2026.pdf">Maritime Electric Integrated System Plan, December 2026</a> and <a href="https://www.cbc.ca/lite/story/9.7126029">CBC News, March 2026</a>.</p>
     </div>
   </div>
 
   <div class="section">
     <h2 class="section-title">Wind: the local generator</h2>
     <div class="section-body">
-      <p>PEI has a significant wind energy program, with turbines concentrated primarily along the island's north and south shores. Wind is the dominant source of on-island electricity generation — but it is inherently variable. When wind is strong and demand is moderate, PEI occasionally exports power to New Brunswick. When wind drops during peak demand, the cable makes up the difference.</p>
-      <p>The dashboard tracks wind generation as a real-time percentage of island load. This number is the clearest single indicator of how much the island is relying on imports at any given moment. <strong>Wind at 80%+ of load</strong> means the island is near energy self-sufficient that hour. Wind at 10% during a cold evening means the cable is carrying close to its maximum.</p>
-      <p>PEI has no utility-scale battery storage as of 2026. Each unit of wind that cannot be used immediately is either exported or curtailed. This limits the island's ability to buffer wind variability against demand peaks.</p>
+      <p>PEI has a significant wind energy program, with turbines concentrated primarily along the island's north and south shores. Wind is the dominant source of on-island electricity generation — but it is inherently variable. When wind is strong and demand is moderate, PEI occasionally exports power to New Brunswick. When wind drops during peak demand, imports make up the difference.</p>
+      <p>The dashboard tracks wind generation as a real-time percentage of island load. This number is the clearest single indicator of how much the island is relying on imports at any given moment. <strong>Wind at 80%+ of load</strong> means the island is near energy self-sufficient that hour. Wind at 10% during a cold evening means imports are close to the limit.</p>
+      <p>Wind power that cannot be used at once has to be exported, stored in the small amount of battery capacity on the Island, or curtailed. That limits how far wind can cover the evening peak.</p>
     </div>
   </div>
 
@@ -164,32 +164,20 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
         <tr>
           <td>NB Power cable import</td>
           <td><span class="pill pill-ok">OK</span></td>
-          <td>&lt;75% of 300 MW cap</td>
+          <td>&lt;80% of the 300 MW limit</td>
           <td>Comfortable margin — normal operating range</td>
         </tr>
         <tr>
           <td>NB Power cable import</td>
           <td><span class="pill pill-warn">WARN</span></td>
-          <td>75–90% of cap</td>
+          <td>80–95% of the limit</td>
           <td>Elevated import dependency — limited reserve margin</td>
         </tr>
         <tr>
           <td>NB Power cable import</td>
           <td><span class="pill pill-alert">ALERT</span></td>
-          <td>&gt;90% of cap</td>
-          <td>Near cable capacity — any disruption risks supply shortfall</td>
-        </tr>
-        <tr>
-          <td>Wind generation</td>
-          <td><span class="pill pill-ok">OK</span></td>
-          <td>&gt;40% of island load</td>
-          <td>Strong on-island generation — reduced import dependency</td>
-        </tr>
-        <tr>
-          <td>Wind generation</td>
-          <td><span class="pill pill-warn">WARN</span></td>
-          <td>10–40% of load</td>
-          <td>Moderate wind — typical operating range</td>
+          <td>95% of the limit or more</td>
+          <td>At the import limit — on-island generation has to make up the rest</td>
         </tr>
       </tbody>
     </table>
@@ -199,16 +187,16 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
     <h2 class="section-title">Key risks</h2>
     <div class="risk-grid">
       <div class="risk-card high">
-        <div class="risk-title">High — Cable failure in winter</div>
-        <div class="risk-body">A submarine cable fault during peak demand (January–February, 4–9 PM) could leave PEI unable to meet load. On-island generation cannot sustain the full island without imports during cold weather.</div>
+        <div class="risk-title">High — Losing cables in winter</div>
+        <div class="risk-body">The system is planned to survive losing one cable. Losing more than one at peak demand (January–February, 4–9 PM) could leave PEI unable to meet load. On-island generation cannot sustain the full island without imports during cold weather.</div>
       </div>
       <div class="risk-card high">
         <div class="risk-title">High — NB Power supply disruption</div>
         <div class="risk-body">PEI has limited ability to negotiate around NB Power. A major generation shortfall in New Brunswick — from extreme cold, unplanned outages, or a large storm — directly constrains what is available for export to PEI.</div>
       </div>
       <div class="risk-card medium">
-        <div class="risk-title">Medium — Demand growth outpacing cable</div>
-        <div class="risk-body">The 403 MW January 2026 peak already exceeded the cable's rated capacity. EV adoption and heat pump deployment will increase winter peak demand further over the next decade without offsetting storage or generation additions.</div>
+        <div class="risk-title">Medium — Demand growth outpacing imports</div>
+        <div class="risk-body">The 404 MW peak in January 2026 already exceeded the 300 MW import limit. EV adoption and heat pump deployment will increase winter peak demand further over the next decade without offsetting storage or generation additions.</div>
       </div>
       <div class="risk-card medium">
         <div class="risk-title">Medium — Storm damage to distribution</div>

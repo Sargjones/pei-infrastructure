@@ -64,7 +64,7 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
 
   <div class="hero-label">What's at stake — Health</div>
   <h1 class="hero-title">Four EDs.<br>One Island.</h1>
-  <p class="hero-subtitle">PEI's emergency health system serves 182,000 people across four hospital emergency departments — with no trauma centre, limited specialist coverage, and 33,000 patients without a family doctor.</p>
+  <p class="hero-subtitle">PEI's emergency health system serves about 183,600 people across four hospital emergency departments — with no trauma centre, limited specialist coverage, and 33,000 patients without a family doctor.</p>
   <hr class="hero-rule">
 
   <div class="fact-strip">
@@ -151,7 +151,7 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
     <h2 class="section-title">KCMH — the fragile ED</h2>
     <div class="section-body">
       <p>Kings County Memorial Hospital's emergency department operates on a staffing model that is vulnerable to coverage gaps. When physician or nursing coverage cannot be arranged, the ED closes — sometimes with short notice, sometimes overnight or over a weekend. When this happens, residents of eastern PEI face a drive of 50 kilometres or more to QEH in Charlottetown.</p>
-      <p>The dashboard detects KCMH closures in real time. When the GPEI portal returns a closure notice rather than wait time data, the dashboard displays a red alert. On April 5, 2026 — the day this system was first connected — KCMH was indeed closed, with a message indicating it would reopen Monday at 8 AM. This is not an anomaly; it is an operational reality that the eastern PEI community lives with.</p>
+      <p>The dashboard detects KCMH closures in real time. When the GPEI portal returns a closure notice rather than wait time data, the dashboard shows it: red for a staff shortage, and amber for a closing time posted with the reopening day. On April 5, 2026 — the day this system was first connected — KCMH was indeed closed, with a message indicating it would reopen Monday at 8 AM. This is not an anomaly; it is an operational reality that the eastern PEI community lives with.</p>
       <p>For a region with an aging population and significant rates of chronic disease, an ED that closes on weekends is a meaningful safety risk. Calling 911 remains the appropriate response for life-threatening emergencies regardless of local ED status — but for the many conditions that sit between "urgent" and "life-threatening," a closed KCMH forces a difficult calculation.</p>
     </div>
   </div>
@@ -183,26 +183,20 @@ body{background:var(--bg);color:var(--text1);font-family:var(--font-body);font-s
         </tr>
         <tr>
           <td>QEH Level 3 wait time</td>
-          <td><span class="pill pill-alert">ALERT</span></td>
+          <td><span class="pill pill-warn">WARN</span></td>
           <td>&gt;10 hours</td>
           <td>Severe crowding — systemic bed access issue likely</td>
         </tr>
         <tr>
-          <td>QEH Level 3 wait time</td>
-          <td><span class="pill pill-warn">WARN</span></td>
-          <td>4–10 hours</td>
-          <td>Extended wait — consider urgent care alternatives for non-emergency</td>
-        </tr>
-        <tr>
           <td>KCMH ED status</td>
           <td><span class="pill pill-alert">ALERT</span></td>
-          <td>Closed</td>
+          <td>Closed by a staff shortage</td>
           <td>Eastern PEI has no local emergency department — nearest is QEH (50+ km)</td>
         </tr>
         <tr>
           <td>PCH / WH ED</td>
           <td><span class="pill pill-warn">WARN</span></td>
-          <td>&gt;40 patients or Level 3 &gt;4 hrs</td>
+          <td>&gt;40 patients or Level 3 &gt;10 hours</td>
           <td>Above normal pressure for regional facility</td>
         </tr>
       </tbody>

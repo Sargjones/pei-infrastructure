@@ -239,7 +239,7 @@ body {
     </div>
     <div class="fact-card">
       <div class="fact-num">17</div>
-      <div class="fact-label">observation wells monitoring the island aquifer in real time</div>
+      <div class="fact-label">observation wells track the aquifer. The newest published readings are from December 2024</div>
     </div>
   </div>
 
@@ -293,21 +293,9 @@ body {
         </tr>
         <tr>
           <td>Boil water advisories</td>
-          <td><span class="pill pill-ok">OK</span></td>
-          <td>0 active</td>
-          <td>No known bacterial contamination in central systems</td>
-        </tr>
-        <tr>
-          <td>Boil water advisories</td>
-          <td><span class="pill pill-warn">WARN</span></td>
-          <td>1–5 active</td>
-          <td>Localized bacterial events — likely storm or infrastructure related</td>
-        </tr>
-        <tr>
-          <td>Boil water advisories</td>
-          <td><span class="pill pill-alert">ALERT</span></td>
-          <td>&gt;5 active</td>
-          <td>Multiple concurrent events — elevated system-wide risk</td>
+          <td>No status</td>
+          <td>Not counted</td>
+          <td>The province posts no live list, so the dashboard links to the source and does not assume there are none</td>
         </tr>
         <tr>
           <td>Nitrate-N (watershed mean)</td>
@@ -363,7 +351,7 @@ body {
       <p>The 17 observation wells in the OD0038 dataset measure depth-to-water in metres — how far below the surface the water table sits. A higher reading means a deeper (lower) water table; a lower reading means a shallower (higher) water table. This creates a counterintuitive number for general audiences.</p>
       <p>The dashboard converts these raw depths to a <strong>z-score</strong>: the departure from each well's historical average for that calendar month, expressed in standard deviations. A z-score of +1.5 means the water table is 1.5 standard deviations <em>below</em> normal for the season — a meaningful drought signal. A z-score of -1.0 means levels are above normal — good recharge.</p>
       <p>Averaging across all active wells gives a provincial picture. This approach normalizes across wells with wildly different depths — Georgetown sits at ~4m, Caledonia at ~83m — and focuses on the departure from normal rather than the absolute level, which varies naturally by geology and location.</p>
-      <p><strong>Data lag:</strong> OD0038 is updated monthly, typically with a 2–4 month lag. The indicator reflects recent conditions, not real-time status.</p>
+      <p><strong>Data lag:</strong> when we last checked, in December 2026, the newest readings the province had published were from December 2024. The dashboard shows them in grey, because they say nothing about conditions today.</p>
     </div>
   </div>
 

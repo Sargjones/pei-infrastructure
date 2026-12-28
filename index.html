@@ -926,7 +926,7 @@ a:hover { text-decoration: underline; }
       <span class="legend-item"><span class="legend-dot dot-ok"></span>normal</span>
       <span class="legend-item"><span class="legend-dot dot-warn"></span>watch</span>
       <span class="legend-item"><span class="legend-dot dot-alert"></span>alert</span>
-      <span class="legend-item"><span class="legend-dot dot-manual"></span>manual retrieval</span>
+      <span class="legend-item"><span class="legend-dot dot-manual"></span>no live reading, check the source</span>
     </div>
 
     <div id="sectors"></div>
@@ -986,7 +986,7 @@ const CARD_KNOWLEDGE = {
   "grid status": {
     title: "Maritime Electric grid",
     body: "Maritime Electric is PEI's primary electricity utility, serving ~86,000 customers across the island (excluding Summerside, which has its own municipal utility). " +
-          "The vast majority of PEI's electricity is imported from New Brunswick via four subsea cables crossing the Northumberland Strait. " +
+          "Most of PEI's electricity is imported from New Brunswick through four subsea cables. Together they are rated for 560 MW, but imports are limited to 300 MW. " +
           "On-island generation includes wind energy and backup combustion turbines. " +
           "In January 2026, Maritime Electric launched a public Grid Status Index tool following capacity concerns during winter peaks. " +
           "Load shedding (rotating outages) is a last-resort measure when demand exceeds available supply. Peak demand periods: 6–10am and 4–9pm, highest in January–February."
@@ -1010,12 +1010,12 @@ const CARD_KNOWLEDGE = {
     body: "The Confederation Bridge (opened 1997) is the primary fixed link connecting PEI to New Brunswick at Cape Jourimain. " +
           "Length: 12.9 km — the longest bridge over ice-covered waters in the world. " +
           "The bridge carries approximately 1.5 million vehicles annually and is the island's critical land-based supply corridor. " +
-          "Closures due to high winds (typically gusts >90 km/h) are operationally significant — commercial trucking is halted, affecting food supply chains and retail restocking. " +
-          "Bridge operator: Strait Crossing Bridge Limited under federal concession. Wind closure threshold: variable by vehicle type."
+          "High-sided vehicles, buses, motorcycles and trailers can be stopped when steady wind passes 70 km/h and gusts stay above 85 km/h. Closing to all traffic is rarer. " +
+          "Bridge operator: Strait Crossing Bridge Limited under federal concession."
   },
   "ferry": {
     title: "Northumberland Ferries / Wood Islands",
-    body: "Northumberland Ferries operates the Wood Islands (PEI) to Pictou (Nova Scotia) ferry route, providing a seasonal alternate crossing. " +
+    body: "Northumberland Ferries operates the Wood Islands (PEI) to Caribou (Nova Scotia, near Pictou) ferry route, providing a seasonal alternate crossing. " +
           "Typically operates May through December. Crossing time: ~75 minutes. " +
           "The ferry provides redundancy when the Confederation Bridge is closed and serves eastern PEI communities. " +
           "Vessel capacity: several hundred vehicles per sailing. Service frequency varies by season and demand."
@@ -1036,16 +1036,16 @@ const CARD_KNOWLEDGE = {
   },
   "qeh": {
     title: "Queen Elizabeth Hospital (QEH)",
-    body: "The QEH in Charlottetown is PEI's only tertiary care hospital and primary acute care facility for the province's ~170,000 residents. " +
+    body: "The QEH in Charlottetown is PEI's main referral hospital, for a province of about 183,600 people. " +
           "Services include emergency, surgery, ICU, oncology, cardiology, and obstetrics. " +
           "Operated by Health PEI. The hospital regularly experiences capacity pressure, particularly in winter flu season. " +
-          "PEI has the lowest physician-per-capita ratio among provinces and ongoing primary care access challenges."
+          "More than 35,000 Islanders were on the registry for a family doctor or nurse practitioner in November 2025."
   },
   "health pei": {
     title: "Health PEI system",
     body: "Health PEI is the provincial health authority managing all public health services on the island. " +
           "Facilities include the Queen Elizabeth Hospital (Charlottetown), Prince County Hospital (Summerside), Kings County Memorial Hospital (Montague), and several community hospitals. " +
-          "PEI has ~170,000 residents and faces ongoing physician and nurse recruitment challenges common to rural Atlantic Canada."
+          "PEI has about 183,600 residents and faces ongoing physician and nurse recruitment challenges common to rural Atlantic Canada."
   },
   "emergency alert": {
     title: "PEI Emergency Measures",
@@ -1054,7 +1054,7 @@ const CARD_KNOWLEDGE = {
           "Emergency alerts are broadcast via Alert Ready (national system). " +
           "PEI's coastal geography (1,100+ km of shoreline) makes storm surge and erosion ongoing infrastructure risks."
   },
-  "food price": {
+  "grocery price": {
     title: "PEI food pricing context",
     body: "PEI's food prices are influenced by its island geography — nearly all non-agricultural goods must cross the Confederation Bridge or arrive by ferry/air, adding transport costs. " +
           "The island is a major producer of potatoes, beef, and seafood (lobster, mussels, oysters), but most processed and packaged foods are imported. " +
@@ -1116,7 +1116,7 @@ function buildCard(indicator) {
   const contextHtml = indicator.context
     ? `<div class="card-context">${escHtml(indicator.context)}</div>` : "";
   const dateHtml = indicator.date
-    ? `<div class="card-date">${escHtml(indicator.date)}</div>` : "";
+    ? `<div class="card-date">${indicator.date === window._PII_RUN ? "Checked " : ""}${escHtml(indicator.date)}</div>` : "";
   const tierHtml = indicator.tier
     ? `<span class="card-tier">tier ${indicator.tier}</span>` : "";
 
@@ -1249,7 +1249,7 @@ function renderEnergyChart(chartData) {
 
     <!-- NB cable utilization bar -->
     <div style="margin-top:1.25rem">
-      <div class="energy-chart-label">NB Subsea Cable Utilization — hard cap: ${cable_cap} MW</div>
+      <div class="energy-chart-label">NB Subsea Cable Utilization — import limit: ${cable_cap} MW</div>
       <div class="energy-bar-wrap">
         <div class="cable-bar-cap-label" style="left:${barCapPct}%">${cable_cap} MW cap</div>
         <div class="cable-bar-track">
@@ -1270,7 +1270,7 @@ function renderEnergyChart(chartData) {
     </div>
 
     <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-top:.75rem">
-      Source: Maritime Electric via Government of PEI (wdf.princeedwardisland.ca) · 15-min updates ·
+      Source: Maritime Electric · 15-min updates ·
       <a href="https://www.princeedwardisland.ca/en/feature/pei-wind-energy/" target="_blank" rel="noopener">GPEI Wind Energy</a>
       · <a href="https://www.maritimeelectric.com/outages/outages/grid-status/" target="_blank" rel="noopener">Maritime Electric Grid Status</a>
     </div>
@@ -1279,6 +1279,7 @@ function renderEnergyChart(chartData) {
 
 // ── Render dashboard ──────────────────────────────────────────────────────
 function renderDashboard(data) {
+  window._PII_RUN = data.generated;
   // Summary bar
   const counts = { ok:0, warn:0, alert:0, manual:0, error:0 };
   const allIndicators = [];
@@ -1320,6 +1321,11 @@ function renderDashboard(data) {
 
   document.getElementById("topbar-sub").textContent =
     data.generated || data.timestamp || "live";
+  // Say so when the readings are old, instead of showing "live"
+  const ran = Date.parse(String(data.generated || "").replace(" UTC", "Z").replace(" ", "T"));
+  if (!(Date.now() - ran < 14 * 36e5) && !new URLSearchParams(window.location.search).has("data")) {
+    dot.className = "warn"; lbl.textContent = "not updating";
+  }
 
   // Sectors
   const sectorsEl = document.getElementById("sectors");
@@ -1489,7 +1495,8 @@ async function init() {
   if (isSnapshot) {
     const banner = document.getElementById("snapshot-banner");
     banner.style.display = "block";
-    banner.innerHTML = `📌 Viewing archived snapshot. <a href="/">Return to live dashboard →</a>`;
+    banner.innerHTML = `📌 Viewing archived snapshot. <a href="/">Return to live dashboard →</a>` +
+      (params.get("data") < "pii_data_20261229" ? `<br>Snapshots before December 29, 2026 can show "normal", "open" or 0 for the bridge, weather alerts, boil-water advisories, roads, emergency status and respiratory illness when those sources could not be read. Rent, vacancy and water-sample figures also contain errors that have since been corrected.` : "");
   }
 
   // Load brief in parallel
